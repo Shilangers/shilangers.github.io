@@ -364,7 +364,7 @@ async function boot() {
     const parts = [];
     const P = (g, bone, off, m, rot, scl) => parts.push({ g, bone, off, m, rot, scl });
     P(new THREE.BoxGeometry(.34, .2, .22, 2, 2, 2), 'hips', [0, 0, 0], armored ? 0 : 2);
-    P(cap(.19, .26), 'spine', [0, .16, 0], 0, null, [1.15, 1, .8]);
+    P(cap(.19, .26), 'spine', [0, .16, 0], 0, null, [1.2, 1, .78]); P(cap(.16, .12), 'chest', [0, .08, 0], 0, null, [1.45, .9, .85]);
     P(new THREE.CylinderGeometry(.06, .07, .12, 10), 'neck', [0, .02, 0], 1);
     for (const s of ['l', 'r']) {
       P(cap(.075, .2), s + 'UA', [0, -.15, 0], 0);
@@ -387,7 +387,7 @@ async function boot() {
       if (type === 'hero') P(new THREE.ConeGeometry(.03, .22, 6), 'head', [0, .43, 0], 3);
       if (type === 'boss') for (let k = 0; k < 5; k++) P(new THREE.ConeGeometry(.035, .22, 6), 'head', [Math.cos(k / 5 * PI) * .14, .36, Math.sin(k / 5 * PI) * .06 - .03], 3);
     } else {
-      P(sph(.15), 'head', [0, .13, 0], 1);
+      P(sph(.15), 'head', [0, .13, 0], 1, null, [.92, 1.08, 1]); P(new THREE.ConeGeometry(.03, .07, 8), 'head', [0, .1, .155], 1, [PI / 2, 0, 0]); P(sph(.03), 'head', [.15, .12, 0], 1); P(sph(.03), 'head', [-.15, .12, 0], 1);
       P(sph(.162, 0, TAU, 0, PI * .5), 'head', [0, .15, -.012], 4);
       P(new THREE.CylinderGeometry(.2, .3, .38, 18, 1, true), 'hips', [0, -.15, 0], 0);
       P(new THREE.TorusGeometry(.2, .028, 8, 28), 'hips', [0, .05, 0], 2, [PI / 2, 0, 0], [1.1, .85, 1]);
@@ -482,7 +482,7 @@ async function boot() {
       B.lTh.rotation.x -= 1.4 * k; B.rTh.rotation.x -= 1.2 * k; B.lSh.rotation.x += 1.8 * k; B.rSh.rotation.x += 1.8 * k;
       B.lUA.rotation.x -= .8 * k; B.rUA.rotation.x -= .6 * k;
     }
-    if (c.hitT > 0) { const h = c.hitT / .35; B.spine.rotation.x -= .45 * h; B.head.rotation.x -= .35 * h; B.lUA.rotation.z += .5 * h; B.rUA.rotation.z -= .5 * h; }
+    if (c.hitT > 0) { const h = Math.sin(clamp(c.hitT / .35, 0, 1) * PI * .5), sd = c.hitSide || 1, big = c.hitBig ? 1.8 : 1; B.spine.rotation.x -= .55 * h * big; B.spine.rotation.z += .45 * sd * h * big; B.chest.rotation.y += .5 * sd * h; B.head.rotation.x -= .45 * h * big; B.head.rotation.z += .3 * sd * h; B.lUA.rotation.z += .7 * h; B.rUA.rotation.z -= .7 * h; B.lTh.rotation.x -= .35 * h * big; B.rSh.rotation.x += .5 * h * big; B.hips.position.y -= .1 * h * big; }
     if (c.cheerT > 0) {
       const k = clamp(c.cheerT * 2, 0, 1), wv = Math.sin(t * 12 + c.ph);
       B.lUA.rotation.set(L(B.lUA.rotation.x, -.3, k), 0, L(B.lUA.rotation.z, 2.7 + wv * .2, k)); B.rUA.rotation.set(L(B.rUA.rotation.x, -.3, k), 0, L(B.rUA.rotation.z, -2.7 + wv * .2, k));
@@ -522,10 +522,10 @@ async function boot() {
   const NPC_COLORS = [0x2e4a7a, 0x7a2e2e, 0x2f6a44, 0x6a4a1e, 0x5a2e6a, 0x1f5f66, 0x8a5a20, 0x44506a, 0x7a3a5a, 0x3a5a2a, 0x6a2a1a, 0x2a3a6a, 0x5a5a2a, 0x2a6a5a, 0x6a3a2a, 0x3a2a6a, 0x7a6a3a];
   const npcs = PEOPLE.map((p, i) => {
     let a = i / PEOPLE.length * TAU + .2; if (Math.abs(((a - GATE + PI) % TAU + TAU) % TAU - PI) < .4) a += .6;
-    const r = 22 + (i % 3) * 5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const r = 19 + (i % 2) * 2.5, x = Math.cos(a) * r, z = Math.sin(a) * r;
     const c = makeActor('npc', { x, z, color: NPC_COLORS[i % NPC_COLORS.length], face: p.src, name: p.name, scale: .96 + hash(i, 2, 2) * .1 });
     c.person = p; c.line = LINES[i % LINES.length]; c.home = new V3(x, 0, z); c.target = c.home.clone(); c.wait = Math.random() * 3; c.mode = 'wander';
-    c.safe = new V3(Math.cos(a) * 30, 0, Math.sin(a) * 30); c.talked = false; c.face = Math.atan2(-x, -z);
+    c.safe = new V3(Math.cos(a) * 21, 0, Math.sin(a) * 21); c.talked = false; c.face = Math.atan2(-x, -z);
     return c;
   });
 
@@ -653,7 +653,7 @@ async function boot() {
       if (hero.st <= 0) { hero.st = 0; hero.hitT = .35; hero.hp -= amount * .5; flashHurt(); return 'break'; }
       from.stag = .45; from.atk = null; return 'block';
     }
-    hero.hp -= amount; hero.hitT = .35; hero.atk = null; hero.vel.addScaledVector(toE, -5);
+    hero.hp -= amount; hero.hitT = .4; hero.hitBig = amount > 20; hero.hitSide = Math.random() < .5 ? -1 : 1; hero.atk = null; hero.vel.addScaledVector(toE, -5);
     burst(tmpA.copy(hero.pos).setY(hero.pos.y + 1.3), 26, 0xff4020, 5);
     hitStop = Math.max(hitStop, .09); shake = Math.max(shake, .5); flashHurt();
     if (hero.hp <= 0) { hero.hp = 0; hero.deadT = 0; finish(false); }
@@ -665,7 +665,7 @@ async function boot() {
     for (const e of enemies) {
       if (e.deadT >= 0) continue;
       const to = tmpC.subVectors(e.pos, hero.pos).setY(0), d = to.length(); if (d > 2.7 + (e.kind === 'boss' ? .6 : 0) || f.dot(to.normalize()) < .3) continue;
-      any = true; e.hp -= a.dmg; e.hitT = .35; e.flash = .14; e.vel.addScaledVector(to, e.kind === 'boss' ? 1.5 : (a.style === 2 ? 7 : 4));
+      any = true; e.hp -= a.dmg; e.hitT = a.style === 2 ? .55 : .35; e.hitBig = a.style === 2; e.hitSide = a.style === 1 ? -1 : 1; e.flash = .14; e.vel.addScaledVector(to, e.kind === 'boss' ? 1.5 : (a.style === 2 ? 7 : 4));
       if (e.kind !== 'boss' || a.style === 2) { e.stag = e.kind === 'boss' ? .35 : .5; e.atk = null; e.token = false; }
       burst(tmpA.copy(e.pos).setY(e.pos.y + 1.2 * e.sc), a.style === 2 ? 40 : 24, 0xffc060, a.style === 2 ? 9 : 6);
       if (e.hp <= 0) { e.hp = 0; e.deadT = 0; e.token = false; kills++; npcs.forEach(n => n.cheerT = 1.6 + Math.random()); }
@@ -815,7 +815,7 @@ async function boot() {
     for (const n of npcs) {
       n.talkT -= dt; n.cheerT -= dt;
       let goal = null, spd = 1.4;
-      if (n.mode === 'wander') { n.wait -= dt; if (n.wait <= 0) { n.wait = 3 + Math.random() * 5; n.target.set(n.home.x + (Math.random() - .5) * 8, 0, n.home.z + (Math.random() - .5) * 8); } goal = n.target; }
+      if (n.mode === 'wander') { n.wait -= dt; if (n.wait <= 0) { n.wait = 3 + Math.random() * 5; n.target.set(n.home.x + (Math.random() - .5) * 3, 0, n.home.z + (Math.random() - .5) * 3); } goal = n.target; }
       else if (n.mode === 'safe') { goal = n.safe; spd = 3.2; if (phase !== 'wave' && phase !== 'rest') n.mode = 'wander'; }
       else if (n.mode === 'gather') { const a = n.gi / npcs.length * TAU; goal = tmpB.set(hero.pos.x + Math.cos(a) * 4.2, 0, hero.pos.z + Math.sin(a) * 4.2); spd = 3.5; }
       const tv = new V3();
