@@ -1,0 +1,211 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shile is Back</title>
+<meta name="claude:search" content="A dark gold fan page that opens with a flaming phoenix animation rising from embers, then shows the title Shile is Back. Visitors can browse a list of group members with laurel-crowned portraits in alphabetical order and watch a short epic movie. Styled like a Roman empire movie poster.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--gold:#e8bb4f;--deep:#c8922a;--ink:#070604;--line:#3a2c10}
+html,body{background:var(--ink)}
+body{color:#f3e6c4;font-family:Cinzel,Georgia,serif;min-height:100vh;overflow-x:hidden}
+#embers{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.bgglow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 80% 60% at 50% 110%,rgba(255,110,20,.22),transparent 70%),radial-gradient(ellipse at top,#1d1608 0%,transparent 60%)}
+.page{display:none;position:relative;z-index:1;min-height:100vh}
+.page.on{display:block;animation:fade .5s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(30px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- intro ---------- */
+#intro{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:opacity .9s ease}
+#intro.done{opacity:0;pointer-events:none}
+#introFx{position:absolute;inset:0;width:100%;height:100%}
+#introBird{position:relative;width:min(80vw,520px);animation:ascend 2.6s cubic-bezier(.2,.7,.2,1) forwards;filter:drop-shadow(0 0 30px rgba(255,140,30,.8)) drop-shadow(0 0 80px rgba(255,80,0,.5))}
+#introBird.burst{animation:burstOut .6s ease-in forwards}
+@keyframes ascend{0%{transform:translateY(70vh) scale(.25);opacity:0}15%{opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes burstOut{to{transform:scale(1.8);opacity:0;filter:brightness(3) blur(6px)}}
+#flash{position:absolute;inset:0;background:radial-gradient(circle,#fff6d6 0%,#ffb340 25%,rgba(255,80,0,0) 65%);opacity:0;pointer-events:none}
+#flash.go{animation:flash 1s ease-out forwards}
+@keyframes flash{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(2.2)}}
+.skip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;letter-spacing:4px;color:#7a6236;text-transform:uppercase}
+
+/* phoenix parts */
+.wingL,.wingR{transform-box:view-box;transform-origin:0 -10px}
+.wingL{transform:scaleX(-1)}
+.flap .wingR{animation:flapR .9s ease-in-out infinite}
+.flap .wingL{animation:flapL .9s ease-in-out infinite}
+@keyframes flapR{0%,100%{transform:rotate(-8deg) scaleY(1)}50%{transform:rotate(14deg) scaleY(.82)}}
+@keyframes flapL{0%,100%{transform:scaleX(-1) rotate(-8deg) scaleY(1)}50%{transform:scaleX(-1) rotate(14deg) scaleY(.82)}}
+.flicker{animation:flick .25s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes flick{from{transform:scaleY(1) skewX(-3deg)}to{transform:scaleY(1.08) skewX(3deg)}}
+
+/* ---------- home ---------- */
+#home{display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px}
+#home.on{display:flex}
+.emblem{width:170px;margin-bottom:-6px;filter:drop-shadow(0 0 18px rgba(255,140,30,.7))}
+.emblem.flap .wingR,.emblem.flap .wingL{animation-duration:2.2s}
+h1{font-family:"Cinzel Decorative",serif;font-weight:900;font-size:clamp(52px,12vw,132px);line-height:1.02;
+background:linear-gradient(180deg,#fff6d0 0%,#f2c75a 40%,#e07a1c 75%,#8f3c08 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+filter:drop-shadow(0 4px 28px rgba(255,140,40,.4))}
+#home.on h1{animation:rise 1s cubic-bezier(.2,.8,.2,1) both .1s}
+.sub{margin-top:16px;letter-spacing:7px;font-size:14px;color:#c9a463;text-transform:uppercase}
+#home.on .sub{animation:rise 1s both .35s}
+.actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:42px}
+#home.on .actions{animation:rise 1s both .55s}
+.btn{padding:16px 34px;font-family:Cinzel,serif;font-weight:700;font-size:17px;letter-spacing:3px;color:#1a1204;cursor:pointer;
+background:linear-gradient(180deg,#ffe08a,#e39a2c 60%,#c26a14);border:0;border-radius:999px;box-shadow:0 8px 30px rgba(230,130,30,.45),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 12px 40px rgba(255,140,30,.6)}
+.btn.ghost{background:rgba(20,14,6,.6);color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--deep)}
+
+/* ---------- inner pages ---------- */
+header{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;padding-top:calc(14px + env(safe-area-inset-top));background:rgba(7,6,4,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header h2{display:flex;align-items:center;gap:10px;font-family:"Cinzel Decorative",serif;font-size:clamp(24px,6vw,40px)}
+header h2 span{background:linear-gradient(180deg,#fff3c4,#e08a28);-webkit-background-clip:text;background-clip:text;color:transparent}
+header svg{width:52px;height:46px;flex-shrink:0;filter:drop-shadow(0 0 8px rgba(255,140,30,.6))}
+.back{background:none;border:1px solid var(--deep);color:var(--gold);padding:8px 16px;border-radius:999px;font-family:Cinzel,serif;cursor:pointer;white-space:nowrap}
+.list{display:flex;flex-direction:column;gap:16px;padding:22px;max-width:640px;margin:0 auto 40px}
+.card{display:flex;align-items:center;gap:18px;background:linear-gradient(135deg,rgba(30,20,8,.9),rgba(12,9,5,.9));border:1px solid var(--line);border-radius:18px;padding:12px;opacity:0;position:relative;overflow:hidden;transition:border-color .25s,transform .25s,box-shadow .25s}
+.page.on .card{animation:rise .6s forwards}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,200,90,.12) 50%,transparent 70%);transform:translateX(-100%);transition:transform .7s}
+.card:hover{border-color:var(--deep);transform:translateY(-3px);box-shadow:0 10px 30px rgba(230,120,20,.18)}
+.card:hover::after{transform:translateX(100%)}
+.card img{width:130px;height:160px;object-fit:cover;object-position:center 30%;border-radius:12px;flex-shrink:0;box-shadow:0 0 0 2px #7a5618,0 0 18px rgba(255,140,30,.15)}
+.name{font-size:22px;font-weight:700;line-height:1.25}
+.num{display:block;font-size:13px;letter-spacing:4px;color:#e08a28;margin-bottom:6px}
+.movie{max-width:1000px;margin:0 auto;padding:26px 18px 50px}
+.frame{position:relative;border-radius:18px;overflow:hidden;border:1px solid #5a3f12;box-shadow:0 0 0 1px #000,0 20px 60px rgba(255,110,20,.25),0 0 120px rgba(255,90,0,.12);background:#000}
+.frame video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.cap{text-align:center;margin-top:18px;letter-spacing:5px;font-size:13px;color:#b99a5a;text-transform:uppercase}
+@media (max-width:480px){.card img{width:104px;height:128px}.name{font-size:19px}}
+@media (prefers-reduced-motion:reduce){#introBird{animation:none}}
+</style></head><body>
+<canvas id="embers"></canvas><div class="bgglow"></div>
+
+<!-- phoenix symbol, drawn by script -->
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="gFeather" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffb13b"/><stop offset=".75" stop-color="#f05a16"/><stop offset="1" stop-color="#a01e06"/></linearGradient>
+<linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8d0"/><stop offset=".5" stop-color="#ffbe45"/><stop offset="1" stop-color="#e2561a"/></linearGradient>
+<linearGradient id="gTail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset=".6" stop-color="#f0641c"/><stop offset="1" stop-color="#a01e06" stop-opacity="0"/></linearGradient>
+</defs></svg>
+
+<div id="intro"><canvas id="introFx"></canvas><div id="flash"></div>
+<svg id="introBird" class="phoenix flap" viewBox="-220 -170 440 380"></svg>
+<div class="skip">tap to skip</div></div>
+
+<section id="home" class="page on">
+<svg class="emblem phoenix flap" viewBox="-220 -170 440 380"></svg>
+<h1>Shile<br>is Back</h1>
+<div class="sub">Risen from the ashes</div>
+<div class="actions">
+<button class="btn" onclick="go('shilangers')">Meet the Shilangers</button>
+<button class="btn ghost" onclick="go('movie')">▶ Watch the Movie</button>
+</div>
+</section>
+
+<section id="shilangers" class="page">
+<header><h2><svg class="phoenix" viewBox="-220 -170 440 380"></svg><span>Shilangers</span></h2><button class="back" onclick="go('home')">← Home</button></header>
+<div class="list">
+%%CARDS%%</div>
+</section>
+
+<section id="movie" class="page">
+<header><h2><svg class="phoenix" viewBox="-220 -170 440 380"></svg><span>The Movie</span></h2><button class="back" onclick="go('home')">← Home</button></header>
+<div class="movie"><div class="frame"><video id="vid" controls playsinline preload="none" poster="data:image/jpeg;base64,%%POSTER%%"></video></div>
+<div class="cap">The rise of the Shilangers</div></div>
+</section>
+
+<script type="text/plain" id="vidData">%%VIDEO%%</script>
+<script>
+/* ---------- build phoenix svg ---------- */
+(function(){
+  const NS='http://www.w3.org/2000/svg';
+  function feather(len,w){ // leaf-shaped feather pointing +x from origin
+    return `M0,0 C${len*.3},${-w} ${len*.75},${-w*.8} ${len},0 C${len*.75},${w*.5} ${len*.3},${w*.6} 0,0Z`;
+  }
+  function wing(){
+    let g='';
+    // primary feathers: fan from shoulder
+    for(let i=0;i<11;i++){
+      const a=-62+i*8.5, L=150+Math.sin(i/10*Math.PI)*40-(i>7?(i-7)*18:0);
+      g+=`<path d="${feather(L,13)}" fill="url(#gFeather)" transform="translate(8,-10) rotate(${a})" opacity="${.85+i*.012}"/>`;
+    }
+    // coverts
+    for(let i=0;i<7;i++){
+      const a=-50+i*11;
+      g+=`<path d="${feather(80,12)}" fill="#ffd36b" opacity=".9" transform="translate(6,-8) rotate(${a})"/>`;
+    }
+    g+=`<path d="M4,-14 C40,-40 80,-30 96,-4 C70,4 30,8 4,2Z" fill="#fff0b8" opacity=".85"/>`;
+    return g;
+  }
+  const W=wing();
+  let tail='';
+  [[-48,170],[-24,205],[0,230],[24,205],[48,170]].forEach(([a,L],i)=>{
+    tail+=`<path class="flicker" style="animation-delay:${i*.07}s" d="M0,0 C${-14},${L*.35} ${14},${L*.6} 0,${L} C${22},${L*.62} ${18},${L*.3} 0,0Z" fill="url(#gTail)" transform="translate(0,34) rotate(${a})"/>`;
+  });
+  const crest=[-22,-8,8,22].map((a,i)=>`<path class="flicker" style="animation-delay:${i*.06}s" d="M0,0 C-6,-18 -2,-34 0,-46 C4,-32 8,-16 0,0Z" fill="#ffcc55" transform="translate(0,-86) rotate(${a})"/>`).join('');
+  const svg=`
+    <g>${tail}</g>
+    <g class="wingL">${W}</g><g class="wingR">${W}</g>
+    <path d="M0,-74 C20,-60 22,-10 14,30 C8,52 -8,52 -14,30 C-22,-10 -20,-60 0,-74Z" fill="url(#gBody)"/>
+    ${crest}
+    <path d="M0,-98 C14,-98 20,-86 18,-76 L30,-70 L16,-66 C10,-58 -10,-58 -14,-68 C-18,-82 -12,-98 0,-98Z" fill="#fff3c0"/>
+    <circle cx="6" cy="-82" r="3.2" fill="#7a1a04"/>`;
+  document.querySelectorAll('svg.phoenix').forEach(s=>s.innerHTML=svg);
+})();
+
+/* ---------- ember particles ---------- */
+function embers(canvas,opts){
+  const c=canvas.getContext('2d');let W,H,dpr=Math.min(devicePixelRatio||1,2);const P=[];
+  function size(){W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*dpr;canvas.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)}
+  size();addEventListener('resize',size);
+  function spawn(x,y,burst){
+    const a=burst?Math.random()*Math.PI*2:-Math.PI/2+(Math.random()-.5)*.8, s=burst?2+Math.random()*9:.3+Math.random()*1.2;
+    P.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:burst?.008+Math.random()*.012:.002+Math.random()*.004,r:burst?1+Math.random()*3:.6+Math.random()*2.2,h:20+Math.random()*30});
+  }
+  const api={burst(n){for(let i=0;i<n;i++)spawn(W/2,H/2,true)},rate:opts.rate,stopped:false};
+  (function tick(){
+    if(api.stopped)return;
+    c.clearRect(0,0,W,H);
+    for(let i=0;i<api.rate;i++)if(Math.random()<.5)spawn(Math.random()*W,H+10,false);
+    c.globalCompositeOperation='lighter';
+    for(let i=P.length-1;i>=0;i--){const p=P[i];
+      p.x+=p.vx+Math.sin((p.y+p.h*10)/40)*.3;p.y+=p.vy;p.vy-=.006;p.vx*=.985;p.life-=p.decay;
+      if(p.life<=0||p.y<-20){P.splice(i,1);continue}
+      const g=c.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*4);
+      g.addColorStop(0,`hsla(${p.h+15},100%,75%,${p.life})`);g.addColorStop(.4,`hsla(${p.h},100%,55%,${p.life*.5})`);g.addColorStop(1,'hsla(10,100%,40%,0)');
+      c.fillStyle=g;c.beginPath();c.arc(p.x,p.y,p.r*4,0,7);c.fill();
+    }
+    c.globalCompositeOperation='source-over';
+    requestAnimationFrame(tick);
+  })();
+  return api;
+}
+embers(document.getElementById('embers'),{rate:1});
+
+/* ---------- intro sequence ---------- */
+(function(){
+  const intro=document.getElementById('intro'),bird=document.getElementById('introBird'),flash=document.getElementById('flash');
+  const fx=embers(document.getElementById('introFx'),{rate:6});
+  let ended=false;const T=[];
+  function end(){if(ended)return;ended=true;T.forEach(clearTimeout);intro.classList.add('done');setTimeout(()=>{fx.stopped=true;intro.remove()},1000)}
+  T.push(setTimeout(()=>{bird.classList.add('burst');flash.classList.add('go');fx.burst(260);fx.rate=0},2900));
+  T.push(setTimeout(end,3900));
+  intro.addEventListener('click',end);
+  if(location.hash)end();
+})();
+
+/* ---------- navigation ---------- */
+let vidReady=false;
+function loadVideo(){
+  if(vidReady)return;vidReady=true;
+  const s=document.getElementById('vidData').textContent.trim();
+  const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  document.getElementById('vid').src=URL.createObjectURL(new Blob([u],{type:'video/mp4'}));
+}
+function go(id){
+  const v=document.getElementById('vid');if(id!=='movie'&&!v.paused)v.pause();
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById(id).classList.add('on');scrollTo(0,0);
+  history.replaceState(null,'',id==='home'?location.pathname:'#'+id);
+  if(id==='movie')loadVideo();
+}
+if(['#shilangers','#movie'].includes(location.hash))go(location.hash.slice(1));
+</script></body></html>
