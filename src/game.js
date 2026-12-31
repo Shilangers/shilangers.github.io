@@ -613,6 +613,16 @@ async function boot() {
   function aliveEnemies() { return enemies.filter(e => e.deadT < 0); }
   const fwd = c => tmpD.set(Math.sin(c.face), 0, Math.cos(c.face));
 
+  let AC = null;
+  function clash(kind) {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+      const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(kind === 'swing' ? .18 : .5, t); out.gain.exponentialRampToValueAtTime(.001, t + (kind === 'swing' ? .25 : kind === 'block' ? 1.1 : .5)); out.connect(AC.destination);
+      if (kind !== 'swing') [523, 1187, 1873, 2649, 3511].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = f * (kind === 'block' ? 1.25 : .8) * (0.97 + Math.random() * .06); g.gain.value = .5 / (i + 1); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.2); });
+      const len = AC.sampleRate * .25, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, kind === 'swing' ? 1 : 4);
+      const n = AC.createBufferSource(), bf = AC.createBiquadFilter(); n.buffer = buf; bf.type = kind === 'swing' ? 'bandpass' : 'highpass'; bf.frequency.value = kind === 'swing' ? 900 : 2500; n.connect(bf); bf.connect(out); n.start(t);
+    } catch (e) { }
+  }
   function doAttack() {
     if (phase === 'prologue' || phase === 'end' || hero.deadT >= 0) return;
     if (hero.roll > 0) return;
@@ -620,7 +630,7 @@ async function boot() {
     if (hero.st < 8) return;
     const style = hero.combo % 3, dur = [.5, .5, .68][style];
     hero.atk = { t: 0, dur, w: [.32, .3, .42][style], sw: .2, style, hit: false, dmg: [20, 22, 38][style] };
-    hero.st -= 13; hero.stDelay = .7; hero.combo++;
+    hero.st -= 13; hero.stDelay = .7; hero.combo++; setTimeout(() => clash('swing'), dur * 300);
     const tgt = nearestEnemy(4.5); if (tgt) hero.face = Math.atan2(tgt.pos.x - hero.pos.x, tgt.pos.z - hero.pos.z);
   }
   function doRoll() {
@@ -651,9 +661,9 @@ async function boot() {
       burst(tmpA.copy(hero.pos).addScaledVector(toE, .5).setY(hero.pos.y + 1.3), 22, 0xfff0b0, 7);
       hitStop = Math.max(hitStop, .06); shake = Math.max(shake, .25);
       if (hero.st <= 0) { hero.st = 0; hero.hitT = .35; hero.hp -= amount * .5; flashHurt(); return 'break'; }
-      from.stag = .45; from.atk = null; return 'block';
+      clash('block'); from.stag = .45; from.atk = null; return 'block';
     }
-    hero.hp -= amount; hero.hitT = .4; hero.hitBig = amount > 20; hero.hitSide = Math.random() < .5 ? -1 : 1; hero.atk = null; hero.vel.addScaledVector(toE, -5);
+    clash('hit'); hero.hp -= amount; hero.hitT = .4; hero.hitBig = amount > 20; hero.hitSide = Math.random() < .5 ? -1 : 1; hero.atk = null; hero.vel.addScaledVector(toE, -5);
     burst(tmpA.copy(hero.pos).setY(hero.pos.y + 1.3), 26, 0xff4020, 5);
     hitStop = Math.max(hitStop, .09); shake = Math.max(shake, .5); flashHurt();
     if (hero.hp <= 0) { hero.hp = 0; hero.deadT = 0; finish(false); }
@@ -670,6 +680,7 @@ async function boot() {
       burst(tmpA.copy(e.pos).setY(e.pos.y + 1.2 * e.sc), a.style === 2 ? 40 : 24, 0xffc060, a.style === 2 ? 9 : 6);
       if (e.hp <= 0) { e.hp = 0; e.deadT = 0; e.token = false; kills++; npcs.forEach(n => n.cheerT = 1.6 + Math.random()); }
     }
+    if (any) clash('hit');
     if (any) { hitStop = Math.max(hitStop, a.style === 2 ? .14 : .075); shake = Math.max(shake, a.style === 2 ? .55 : .28); flash = a.style === 2 ? .18 : .07; }
     if (kills && boss && boss.deadT >= 0) { hitStop = .35; flash = .5; }
   }
@@ -705,7 +716,7 @@ async function boot() {
   const tagLayer = $('tags');
   function tagFor(c) {
     if (c.tag) return c.tag; const el = document.createElement('div'); el.className = 'tag' + (c.type === 'npc' ? ' npc' : '');
-    el.innerHTML = c.type === 'npc' ? `<b></b>` : (c.kind === 'boss' ? '' : `<b></b><div class="bar"><i class="ghost"></i><i class="fill"></i></div>`);
+    el.innerHTML = c.type === 'npc' ? `<img src="${c.person.src}" alt="" style="display:block;width:42px;height:52px;object-fit:cover;object-position:center 30%;border-radius:10px;margin:0 auto 3px;box-shadow:0 0 0 1.5px #f0c35a,0 0 14px rgba(255,150,40,.5)"><b></b>` : (c.kind === 'boss' ? '' : `<b></b><div class="bar"><i class="ghost"></i><i class="fill"></i></div>`);
     if (el.querySelector('b')) el.querySelector('b').textContent = c.name;
     tagLayer.appendChild(el); c.tag = el; return el;
   }
@@ -881,8 +892,8 @@ async function boot() {
       const isNpc = c.type === 'npc'; if (!isNpc && c.kind === 'boss') continue;
       const el = tagFor(c), d = c.pos.distanceTo(hero.pos);
       projV.set(c.pos.x, c.root.position.y + 2.15 * c.sc, c.pos.z).project(cam);
-      const show = projV.z < 1 && c.deadT < 0 && (isNpc ? d < 10 && phase !== 'prologue' : phase !== 'prologue');
-      el.style.opacity = show ? (isNpc ? clamp(1.4 - d / 10, 0, 1) : 1) : 0;
+      const show = projV.z < 1 && c.deadT < 0 && (isNpc ? d < 45 && phase !== 'prologue' : phase !== 'prologue');
+      el.style.opacity = show ? (isNpc ? clamp(1.6 - d / 45, .35, 1) : 1) : 0; if (isNpc) el.style.scale = clamp(1.3 - d / 40, .55, 1.2);
       if (show) { el.style.transform = `translate(${(projV.x * .5 + .5) * W}px,${(-projV.y * .5 + .5) * H}px) translate(-50%,-100%)`; if (!isNpc) setBar(el, c.hp / c.maxHp); }
     }
   }
