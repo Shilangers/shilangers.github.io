@@ -5,6 +5,6 @@ P=[('amir','Amir Attieh'),('karim-issa','Karim Issa'),('zeid','Zeid Saleh'),('ab
 P.sort(key=lambda x:x[1].lower())
 R="I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII".split()
 cards=''.join(f'<div class="card" style="animation-delay:{i*50}ms"><img loading="lazy" src="data:image/jpeg;base64,{b64(f"img/{s}.jpg")}" alt="{n}"><div class="name"><span class="num">{R[i]}</span>{n}</div></div>\n' for i,(s,n) in enumerate(P))
-html=open('src/template.html').read().replace('%%CARDS%%',cards).replace('%%POSTER%%',b64('img/poster.jpg')).replace('%%VIDEO%%',b64('video.mp4'))
+html=open('src/template.html').read().replace('%%CARDS%%',cards).replace('%%POSTER%%',b64('img/poster.jpg')).replace('%%VIDEO%%',b64('video.mp4')).replace('%%GAME%%',open('src/game.html').read())
 open('index.html','w').write(html)
 print(len(html)//1024,'KB')

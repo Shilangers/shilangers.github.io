@@ -1,0 +1,225 @@
+<style>
+#game{background:#000;min-height:100vh;overflow:hidden}
+#game header{position:absolute;left:0;right:0;background:rgba(7,6,4,.45)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;top:calc(84px + env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;z-index:4;pointer-events:none;font-size:15px;letter-spacing:2px;text-shadow:0 2px 8px #000}
+#hud b{color:var(--gold)}
+#toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translate(-50%,140%);display:flex;align-items:center;gap:14px;padding:10px 18px 10px 10px;background:rgba(20,12,4,.85);border:1px solid var(--deep);border-radius:16px;z-index:5;transition:transform .5s cubic-bezier(.2,.8,.2,1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-width:92vw}
+#toast.on{transform:translate(-50%,0)}
+#toast img{width:58px;height:70px;object-fit:cover;border-radius:10px;box-shadow:0 0 18px rgba(255,140,30,.6)}
+#toast small{display:block;color:#e08a28;letter-spacing:3px;font-size:11px}
+#toast b{font-size:18px}
+.ov{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,rgba(40,18,4,.7),rgba(0,0,0,.92))}
+.ov.on{display:flex;animation:fade .6s}
+.ov .box{max-width:620px}
+.ov h3{font-family:"Cinzel Decorative",serif;font-size:clamp(30px,7vw,54px);line-height:1.08;background:linear-gradient(180deg,#fff3c4,#e07a1c);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:18px}
+.ov p{font-size:18px;line-height:1.6;color:#f3e6c4;min-height:5em}
+.ov .faces{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:18px 0}
+.ov .faces img{width:44px;height:54px;object-fit:cover;border-radius:8px;box-shadow:0 0 0 1px #7a5618;animation:rise .5s both}
+.ov .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+#help{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));right:16px;z-index:4;font-size:12px;color:#b99a5a;letter-spacing:1px;pointer-events:none}
+#loadg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:3;letter-spacing:5px;color:#c9a463}
+.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translate(8px,-4px)}40%{transform:translate(-7px,5px)}60%{transform:translate(5px,3px)}80%{transform:translate(-3px,-3px)}}
+</style>
+<section id="game" class="page">
+<header><h2><svg class="phoenix" viewBox="-220 -170 440 380"></svg><span>The Story</span></h2><button class="back" onclick="go('home')">← Home</button></header>
+<canvas id="gl"></canvas>
+<div id="loadg">KINDLING THE WORLD…</div>
+<div id="hud"><span>EMBERS <b id="cnt">0 / 17</b></span><span>FLAME <b id="hp">🔥🔥🔥</b></span></div>
+<div id="help">Drag / arrows to fly · gather the Shilangers</div>
+<div id="toast"><img id="tImg" alt=""><div><small>HAS JOINED THE LEGION</small><b id="tName"></b></div></div>
+<div id="story" class="ov"><div class="box"><h3 id="sT"></h3><p id="sP"></p><div class="faces" id="sF"></div><div class="row"><button class="btn" id="sNext">Continue</button></div></div></div>
+<div id="end" class="ov"><div class="box"><h3 id="eT"></h3><p id="eP"></p><div class="faces" id="eF"></div><div class="row"><button class="btn" id="again">Play again</button><button class="btn ghost" onclick="go('home')">Home</button></div></div></div>
+</section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+const $=i=>document.getElementById(i);
+const PEOPLE=[...document.querySelectorAll('#shilangers .card img')].map(i=>({src:i.src,name:i.alt}));
+const STORY=[
+ ['The Age of Shile','Long ago, beneath a golden sky, the Shilangers ruled an empire of laughter, loyalty and legend. Seventeen friends. One crown of laurel each.'],
+ ['The Fall','Then the darkness came. The Shadow Wraiths swept over the land, Shile fell, and the great Phoenix was shattered into ash.'],
+ ['Seventeen Embers','But the fire never dies. Its last flames hid inside seventeen embers, and each ember carries the spirit of a Shilanger.'],
+ ['Rise, Phoenix','You are the last spark. Fly across the ruins, find every Shilanger, avoid the wraiths, and bring the flame home to the Phoenix Egg.']];
+let started=false,api=null;
+window.startGame=()=>{ if(api){api.resume();return} if(started)return; started=true; boot().catch(e=>{$('loadg').textContent='Could not load 3D: '+e.message}) };
+window.stopGame=()=>api&&api.pause();
+if($('game').classList.contains('on'))window.startGame();
+
+async function boot(){
+const THREE=await import('three');
+const [{EffectComposer},{RenderPass},{UnrealBloomPass},{BokehPass},{AfterimagePass},{OutputPass}]=await Promise.all(['EffectComposer','RenderPass','UnrealBloomPass','BokehPass','AfterimagePass','OutputPass'].map(n=>import(`three/addons/postprocessing/${n}.js`)));
+$('loadg').remove();
+const mobile=matchMedia('(pointer:coarse)').matches;
+const canvas=$('gl');
+const R=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.9;R.outputColorSpace=THREE.SRGBColorSpace;
+const S=new THREE.Scene();
+const FOG=0x3a1a0a;S.background=new THREE.Color(0x1a0b05);S.fog=new THREE.FogExp2(FOG,.022);
+const cam=new THREE.PerspectiveCamera(60,1,.1,400);
+
+/* ---- procedural maps: height (displacement), roughness, ambient occlusion ---- */
+function noiseMaps(N,seed,scale){
+  const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453;return s-Math.floor(s)};
+  const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+    const a=rnd(xi%scale,yi%scale),b=rnd((xi+1)%scale,yi%scale),c=rnd(xi%scale,(yi+1)%scale),d=rnd((xi+1)%scale,(yi+1)%scale);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  const H=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let f=0,amp=.5,fr=scale/N;for(let o=0;o<5;o++){f+=amp*vn(x*fr*(1<<o)%(scale*(1<<o)),y*fr*(1<<o));amp*=.5}H[y*N+x]=f}
+  const mk=fn=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),d=g.createImageData(N,N);
+    for(let i=0;i<N*N;i++){const v=fn(i)*255;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}g.putImageData(d,0,0);
+    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+  const ao=i=>{const x=i%N,y=(i/N)|0;let s=0;for(const[dx,dy]of[[3,0],[-3,0],[0,3],[0,-3]]){s+=H[((y+dy+N)%N)*N+(x+dx+N)%N]}return Math.min(1,Math.max(.25,1-(s/4-H[i])*4))};
+  return {disp:mk(i=>H[i]),rough:mk(i=>.55+.45*(1-H[i])),ao:mk(ao)};
+}
+const ground=noiseMaps(256,1,8), stone=noiseMaps(128,7,6);
+const colorTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#4a2c18';g.fillRect(0,0,256,256);
+  for(let i=0;i<2600;i++){g.fillStyle=`hsla(${20+Math.random()*20},${30+Math.random()*30}%,${12+Math.random()*22}%,.5)`;g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*5,2+Math.random()*5)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t})();
+[ground.disp,ground.rough,ground.ao,colorTex].forEach(t=>t.repeat.set(6,6));
+
+const gGeo=new THREE.PlaneGeometry(260,260,mobile?160:256,mobile?160:256);gGeo.rotateX(-Math.PI/2);
+const gMat=new THREE.MeshStandardMaterial({map:colorTex,displacementMap:ground.disp,displacementScale:6,displacementBias:-3,roughnessMap:ground.rough,roughness:1,aoMap:ground.ao,aoMapIntensity:1.2,metalness:0});
+const floor=new THREE.Mesh(gGeo,gMat);floor.receiveShadow=true;S.add(floor);
+
+/* lights + soft shadows */
+S.add(new THREE.HemisphereLight(0xffb070,0x1a0a04,.55));
+const sun=new THREE.DirectionalLight(0xffc27a,2.6);sun.position.set(-40,60,-30);sun.castShadow=true;
+sun.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);sun.shadow.radius=8;sun.shadow.blurSamples=16;sun.shadow.bias=-.0005;
+Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:200});S.add(sun);
+
+/* ruins: displaced columns with roughness + AO */
+const colMat=new THREE.MeshStandardMaterial({color:0xcbb59a,roughnessMap:stone.rough,roughness:1,aoMap:stone.ao,displacementMap:stone.disp,displacementScale:.35,bumpMap:stone.disp,bumpScale:2});
+const colGeo=new THREE.CylinderGeometry(1.4,1.6,16,48,48);
+const capGeo=new THREE.BoxGeometry(4.2,1.2,4.2,8,4,8);
+for(let i=0;i<22;i++){
+  const a=i/22*Math.PI*2,r=i%2?44:62,h=.4+Math.random()*.6;
+  const col=new THREE.Mesh(colGeo,colMat);col.scale.y=h;col.position.set(Math.cos(a)*r,8*h-1,Math.sin(a)*r);col.rotation.z=(Math.random()-.5)*.12;col.castShadow=col.receiveShadow=true;S.add(col);
+  if(h>.7){const cap=new THREE.Mesh(capGeo,colMat);cap.position.set(col.position.x,16*h-1,col.position.z);cap.castShadow=true;S.add(cap)}
+}
+
+/* the Phoenix Egg: subsurface scattering via physical transmission + thickness + attenuation */
+const eggMat=new THREE.MeshPhysicalMaterial({color:0xffb46a,roughness:.35,transmission:.85,thickness:4,attenuationColor:new THREE.Color(0xff4a10),attenuationDistance:1.2,ior:1.4,sheen:1,sheenColor:new THREE.Color(0xffa040),emissive:0x401000,emissiveIntensity:.3});
+const egg=new THREE.Mesh(new THREE.SphereGeometry(3,64,64),eggMat);egg.scale.y=1.3;egg.position.set(0,6,0);egg.castShadow=true;S.add(egg);
+const eggCore=new THREE.PointLight(0xff6a1a,30,30,1.6);eggCore.position.copy(egg.position);S.add(eggCore);
+const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(4,5,2,48,4),colMat);pedestal.position.y=1.5;pedestal.castShadow=pedestal.receiveShadow=true;S.add(pedestal);
+
+/* volumetric light shafts + drifting fog sheets */
+const soft=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shaftMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{t:{value:0}},
+  vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 vU;uniform float t;void main(){float a=pow(vU.y,1.6)*(.5+.5*sin(vU.x*40.+t))*.16;gl_FragColor=vec4(1.,.62,.3,a);}'});
+const shafts=[];for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(2+Math.random()*2,9+Math.random()*5,90,24,1,true),shaftMat);m.position.set((Math.random()-.5)*120,40,(Math.random()-.5)*120);m.rotation.z=.35;m.rotation.x=-.2;S.add(m);shafts.push(m)}
+const fogs=[];const fogMat=new THREE.SpriteMaterial({map:soft,color:0xff9a5a,transparent:true,opacity:.07,depthWrite:false});
+for(let i=0;i<(mobile?30:60);i++){const s=new THREE.Sprite(fogMat);s.scale.setScalar(30+Math.random()*30);s.position.set((Math.random()-.5)*200,2+Math.random()*10,(Math.random()-.5)*200);S.add(s);fogs.push(s)}
+
+/* ember dust */
+const dustN=1500,dg=new THREE.BufferGeometry(),dp=new Float32Array(dustN*3);for(let i=0;i<dustN*3;i++)dp[i]=(Math.random()-.5)*(i%3==1?60:200);dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+const dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.35,map:soft,color:0xffa040,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));S.add(dust);
+
+/* the player phoenix */
+const P=new THREE.Group();S.add(P);
+const fire=(c,e)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:1.1,roughness:.4,side:THREE.DoubleSide});
+const body=new THREE.Mesh(new THREE.SphereGeometry(.6,24,16),fire(0xffd080,0xff8a20));body.scale.set(1,.9,2);body.castShadow=true;P.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.42,20,14),fire(0xfff0c0,0xffb040));head.position.set(0,.35,1.3);P.add(head);
+const beak=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,8),fire(0xffe090,0xffa020));beak.rotation.x=Math.PI/2;beak.position.set(0,.3,1.8);P.add(beak);
+const wShape=new THREE.Shape();wShape.moveTo(0,0);wShape.bezierCurveTo(1.5,1.2,3.5,1.4,5,.6);wShape.lineTo(4.2,.1);wShape.lineTo(4.6,-.4);wShape.lineTo(3.6,-.5);wShape.lineTo(3.8,-1);wShape.lineTo(2.6,-.9);wShape.bezierCurveTo(1.6,-1.2,.6,-.8,0,-.6);
+const wGeo=new THREE.ShapeGeometry(wShape,16);wGeo.rotateX(-Math.PI/2);
+const wingR=new THREE.Mesh(wGeo,fire(0xff9a30,0xff5010));wingR.castShadow=true;const wingL=wingR.clone();wingL.scale.x=-1;P.add(wingR,wingL);
+for(let i=-1;i<=1;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(.25,3.4,8),fire(0xff7020,0xff3000));t.rotation.x=-Math.PI/2-.15;t.rotation.z=i*.3;t.position.set(i*.35,0,-2.2);P.add(t)}
+const pLight=new THREE.PointLight(0xff8030,7,20,1.8);P.add(pLight);
+const trailN=300,tg=new THREE.BufferGeometry(),tp=new Float32Array(trailN*3);tg.setAttribute('position',new THREE.BufferAttribute(tp,3));
+const trail=new THREE.Points(tg,new THREE.PointsMaterial({size:.9,map:soft,color:0xff7a20,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));S.add(trail);let ti=0;
+
+/* the Shilangers' embers: portrait medallions */
+const TL=new THREE.TextureLoader(),gold=new THREE.MeshStandardMaterial({color:0xffc04a,metalness:1,roughness:.25,roughnessMap:stone.rough,emissive:0x552200,emissiveIntensity:.4});
+const rim=new THREE.TorusGeometry(1.6,.22,16,48),disc=new THREE.CircleGeometry(1.5,48);
+const glowMat=new THREE.SpriteMaterial({map:soft,color:0xff9a30,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending});
+let meds=[];
+function placeMeds(){
+  meds.forEach(m=>S.remove(m.g));
+  meds=PEOPLE.map((p,i)=>{
+    const tex=TL.load(p.src);tex.colorSpace=THREE.SRGBColorSpace;tex.center.set(.5,.5);
+    const img=new Image();img.src=p.src;img.onload=()=>{const a=img.width/img.height;if(a<1)tex.repeat.set(1,a),tex.offset.set(0,(1-a)*.3);else tex.repeat.set(1/a,1)};
+    const g=new THREE.Group();const face=new THREE.Mesh(disc,new THREE.MeshStandardMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.35,roughness:.6,side:THREE.DoubleSide}));
+    const r=new THREE.Mesh(rim,gold);r.castShadow=true;const gl=new THREE.Sprite(glowMat);gl.scale.setScalar(6);gl.position.z=-.3;
+    g.add(gl,face,r);
+    const a=i/PEOPLE.length*Math.PI*2+Math.random()*.3,rad=18+Math.random()*60;g.position.set(Math.cos(a)*rad,5+Math.random()*12,Math.sin(a)*rad);S.add(g);
+    return {g,p,got:false,ph:Math.random()*6};
+  });
+}
+/* shadow wraiths */
+const wraithMat=new THREE.MeshStandardMaterial({color:0x080406,roughness:1,emissive:0x300010,emissiveIntensity:.6,transparent:true,opacity:.92});
+const wraiths=[];for(let i=0;i<7;i++){const w=new THREE.Group();const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,2),wraithMat);core.castShadow=true;w.add(core);
+  const eyeM=new THREE.MeshBasicMaterial({color:0xff2040});[-.45,.45].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),eyeM);e.position.set(x,.3,1.35);w.add(e)});
+  S.add(w);wraiths.push({w,a:Math.random()*6,r:20+Math.random()*50,s:.15+Math.random()*.2,y:5+Math.random()*10})}
+
+/* post-processing: bloom, depth of field, motion blur */
+const comp=new EffectComposer(R);comp.addPass(new RenderPass(S,cam));
+const bokeh=new BokehPass(S,cam,{focus:12,aperture:mobile?.0015:.0025,maxblur:mobile?.006:.01});comp.addPass(bokeh);
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.75,.6,.8);comp.addPass(bloom);
+const blur=new AfterimagePass(.6);comp.addPass(blur);
+comp.addPass(new OutputPass());
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+size();addEventListener('resize',size);
+
+/* controls */
+const key={};addEventListener('keydown',e=>{key[e.key]=1});addEventListener('keyup',e=>{key[e.key]=0});
+let drag=null;canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,dx:0,dy:0};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(drag){drag.dx=(e.clientX-drag.x)/80;drag.dy=(e.clientY-drag.y)/80}});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,()=>drag=null));
+
+/* game state */
+let yaw=0,pitch=0,got=0,hp=3,state='story',inv=0,running=true,clock=new THREE.Clock(),toastT;
+const pos=new THREE.Vector3(0,10,-70);
+function reset(){got=0;hp=3;yaw=0;pitch=0;pos.set(0,10,-70);placeMeds();hud();eggMat.emissiveIntensity=.3;eggCore.intensity=30}
+function hud(){$('cnt').textContent=got+' / '+PEOPLE.length;$('hp').textContent='🔥'.repeat(hp)+'·'.repeat(3-hp)}
+const faces=(el,list)=>{el.innerHTML='';list.forEach((p,i)=>{const im=new Image();im.src=p.src;im.alt=p.name;im.style.animationDelay=i*40+'ms';el.appendChild(im)})};
+let si=0;function showStory(){state='story';si=0;nextStory()}
+function nextStory(){if(si>=STORY.length){$('story').classList.remove('on');state='play';return}
+  $('sT').textContent=STORY[si][0];$('sP').textContent=STORY[si][1];faces($('sF'),si===2?PEOPLE:[]);$('sNext').textContent=si===STORY.length-1?'Begin the flight':'Continue';$('story').classList.add('on');si++}
+$('sNext').onclick=nextStory;
+function toast(p){$('tImg').src=p.src;$('tName').textContent=p.name;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2200)}
+function end(win){state='end';$('eT').textContent=win?'Shile is Back':'The Flame Fades';
+  $('eP').textContent=win?'The seventeen embers return to the egg. The Phoenix rises, and the Shilangers stand united once more.':'The wraiths smothered your fire, but a phoenix always rises again.';
+  faces($('eF'),win?PEOPLE:meds.filter(m=>m.got).map(m=>m.p));setTimeout(()=>$('end').classList.add('on'),win?2200:600)}
+$('again').onclick=()=>{$('end').classList.remove('on');reset();state='play'};
+reset();showStory();
+
+const tmp=new THREE.Vector3(),fwd=new THREE.Vector3();
+function frame(){
+  if(!running)return;requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  const fly=state==='play';
+  let turn=(key.ArrowLeft||key.a?1:0)-(key.ArrowRight||key.d?1:0),climb=(key.ArrowUp||key.w?1:0)-(key.ArrowDown||key.s?1:0);
+  if(drag){turn-=Math.max(-1,Math.min(1,drag.dx));climb-=Math.max(-1,Math.min(1,drag.dy))}
+  if(state==='end'&&got===PEOPLE.length){yaw+=dt*.4;pos.lerp(tmp.set(Math.sin(t*.4)*14,9+Math.sin(t)*.5,Math.cos(t*.4)*14),dt*1.5)}
+  else{yaw+=turn*dt*1.8;pitch+=((climb*.6)-pitch)*dt*3}
+  if(Math.hypot(pos.x,pos.z)>95){const back=Math.atan2(-pos.x,-pos.z);yaw+=Math.sign(Math.sin(back-yaw))*dt*2.5}
+  fwd.set(Math.sin(yaw),pitch,Math.cos(yaw)).normalize();
+  if(fly||state==='story')pos.addScaledVector(fwd,dt*(fly?16:6));
+  pos.y=Math.max(4,Math.min(30,pos.y));
+  P.position.copy(pos);P.rotation.set(-pitch*.8,yaw,0,'YXZ');P.rotateZ(-turn*.5);
+  const f=Math.sin(t*9)*.55;wingR.rotation.z=f;wingL.rotation.z=-f;
+  for(let k=0;k<3;k++){const j=(ti++%trailN)*3;tp[j]=pos.x+(Math.random()-.5);tp[j+1]=pos.y+(Math.random()-.5);tp[j+2]=pos.z+(Math.random()-.5)}tg.attributes.position.needsUpdate=true;
+  // camera chase
+  tmp.copy(pos).addScaledVector(fwd,-11);tmp.y+=4;cam.position.lerp(tmp,dt*3.5);cam.lookAt(pos.x,pos.y+1,pos.z);
+  bokeh.uniforms.focus.value=cam.position.distanceTo(pos);
+  // medallions
+  meds.forEach(m=>{if(m.got){m.g.scale.multiplyScalar(.9);m.g.position.lerp(egg.position,dt*3);return}
+    m.g.position.y+=Math.sin(t*1.5+m.ph)*.01;m.g.lookAt(cam.position);
+    if(fly&&m.g.position.distanceTo(pos)<3.4){m.got=true;got++;hud();toast(m.p);eggMat.emissiveIntensity=.3+got*.12;eggCore.intensity=30+got*8;if(got===PEOPLE.length){end(true);bloom.strength=2.2}}});
+  // wraiths
+  wraiths.forEach(w=>{w.a+=w.s*dt;w.w.position.set(Math.cos(w.a)*w.r,w.y+Math.sin(t+w.r)*2,Math.sin(w.a)*w.r);w.w.lookAt(pos);w.w.children[0].rotation.y+=dt;
+    if(fly&&inv<=0&&w.w.position.distanceTo(pos)<3){hp--;inv=1.5;hud();$('game').classList.remove('shake');void $('game').offsetWidth;$('game').classList.add('shake');if(hp<=0)end(false)}});
+  inv-=dt;P.visible=inv<=0||Math.sin(t*40)>0;
+  egg.rotation.y+=dt*.3;eggCore.intensity*=1+Math.sin(t*3)*.004;
+  if(state!=='end'||got<PEOPLE.length)bloom.strength+=(.75-bloom.strength)*dt*.5;
+  shaftMat.uniforms.t.value=t;fogs.forEach((s,i)=>{s.position.x+=Math.sin(t*.1+i)*.02});dust.rotation.y+=dt*.01;
+  comp.render(dt);
+}
+frame();
+api={pause(){running=false},resume(){if(!running){running=true;clock.getDelta();frame()}}};
+}
+</script>

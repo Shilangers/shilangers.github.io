@@ -45,7 +45,9 @@ body{color:#f3e6c4;font-family:Cinzel,Georgia,serif;min-height:100vh;overflow-x:
 h1{font-family:"Cinzel Decorative",serif;font-weight:900;font-size:clamp(52px,12vw,132px);line-height:1.02;
 background:linear-gradient(180deg,#fff6d0 0%,#f2c75a 40%,#e07a1c 75%,#8f3c08 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
 filter:drop-shadow(0 4px 28px rgba(255,140,40,.4))}
-#home.on h1{animation:rise 1s cubic-bezier(.2,.8,.2,1) both .1s}
+h1{background-size:100% 220%}
+#home.on h1{animation:rise 1s cubic-bezier(.2,.8,.2,1) both .1s,shimmer 5s ease-in-out infinite 1.2s}
+@keyframes shimmer{0%,100%{background-position:0 0}50%{background-position:0 100%}}
 .sub{margin-top:16px;letter-spacing:7px;font-size:14px;color:#c9a463;text-transform:uppercase}
 #home.on .sub{animation:rise 1s both .35s}
 .actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:42px}
@@ -97,6 +99,7 @@ header svg{width:52px;height:46px;flex-shrink:0;filter:drop-shadow(0 0 8px rgba(
 <div class="actions">
 <button class="btn" onclick="go('shilangers')">Meet the Shilangers</button>
 <button class="btn ghost" onclick="go('movie')">▶ Watch the Movie</button>
+<button class="btn" onclick="go('game')">⚔ Play the Story</button>
 </div>
 </section>
 
@@ -112,6 +115,7 @@ header svg{width:52px;height:46px;flex-shrink:0;filter:drop-shadow(0 0 8px rgba(
 <div class="cap">The rise of the Shilangers</div></div>
 </section>
 
+%%GAME%%
 <script type="text/plain" id="vidData">%%VIDEO%%</script>
 <script>
 /* ---------- build phoenix svg ---------- */
@@ -206,6 +210,8 @@ function go(id){
   document.getElementById(id).classList.add('on');scrollTo(0,0);
   history.replaceState(null,'',id==='home'?location.pathname:'#'+id);
   if(id==='movie')loadVideo();
+  if(id==='game')window.startGame&&window.startGame();else window.stopGame&&window.stopGame();
 }
-if(['#shilangers','#movie'].includes(location.hash))go(location.hash.slice(1));
+if(['#shilangers','#movie','#game'].includes(location.hash))go(location.hash.slice(1));
+document.querySelectorAll('.card').forEach(c=>{c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*8}deg) rotateX(${-y*8}deg) translateY(-3px)`});c.addEventListener('pointerleave',()=>c.style.transform='')});
 </script></body></html>
