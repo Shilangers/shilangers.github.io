@@ -150,6 +150,17 @@
 @keyframes fadeK{to{opacity:0;visibility:hidden}}
 #talkKey{bottom:calc(76px + env(safe-area-inset-bottom))}
 @media (max-width:600px){#obj{max-width:80vw;width:80vw;top:calc(98px + env(safe-area-inset-top))}#obj b{font-size:11.5px}#plate{width:40vw}#buildBtn{padding:7px 14px 7px 11px}#buildBtn b{font-size:11px}}
+#combo{right:calc(18px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));text-align:right;opacity:0;transition:opacity .3s}
+#combo.on{opacity:1}
+#combo b{display:block;font:900 44px/1 "Cinzel Decorative",serif;background:linear-gradient(180deg,#fff3c4,#e07a1c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(0,0,0,.8))}
+#combo small{font:700 10px Cinzel,serif;letter-spacing:3px;color:var(--cream);text-shadow:0 1px 6px #000}
+#combo.pop b{animation:cpop .25s}
+@keyframes cpop{40%{transform:scale(1.3)}}
+#streak{left:50%;top:32%;transform:translateX(-50%);font:900 clamp(26px,5vw,44px) "Cinzel Decorative",serif;background:linear-gradient(180deg,#fff,#ffc060 50%,#d0501c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 14px rgba(0,0,0,.9));opacity:0;white-space:nowrap}
+#streak.on{animation:streakIn 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes streakIn{0%{opacity:0;transform:translateX(-50%) scale(1.8)}15%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-16px)}}
+.pop.hp{color:#ffd0a0}
+.touch #combo{top:calc(150px + env(safe-area-inset-top))}
 </style>
 <section id="game" class="page">
 <header class="top glass"><h2><svg class="phoenix" viewBox="-220 -170 440 380"></svg><span>The Battle</span></h2><span class="hbtns"><button class="back glass" id="sndBtn" aria-label="Sound"><svg class="i"><use id="sndU" href="#i-sound"/></svg></button><button class="back glass" onclick="go('home')"><svg class="i"><use href="#i-back"/></svg>Home</button></span></header>
@@ -160,6 +171,7 @@
 <div class="gui glass" id="obj"><small id="objK">OBJECTIVE</small><b id="objT">Build your castle</b><span class="glass" id="skipBtn">Sound the horn</span></div>
 <div class="gui glass" id="res"><div class="rrow"><span class="rb" id="rWbox"><svg class="i"><use href="#i-wood"/></svg><b id="rW">0</b><small>WOOD</small></span><span class="rb" id="rSbox"><svg class="i"><use href="#i-stone"/></svg><b id="rS">0</b><small>STONE</small></span></div><div class="clv"><small>CASTLE <span id="cNum">0 / 5</span></small><b id="cLvl">Empty Plot</b></div><button class="glass" id="buildBtn"><svg class="i"><use href="#i-hammer"/></svg><span><b id="bName">Build Timber Camp</b><span class="cost"><i><svg class="i"><use href="#i-wood"/></svg><em id="bW">10</em></i><i><svg class="i"><use href="#i-stone"/></svg><em id="bS">0</em></i></span></span></button><div class="clv vl"><small>VILLAGERS AT WORK</small><b id="rJ">0</b></div><div class="roster" id="roster"></div></div>
 <div class="gui" id="tags"></div>
+<div class="gui" id="combo"></div><div class="gui" id="streak"></div>
 <div class="gui" id="banner"><div id="banT"></div><small id="banS"></small></div>
 <div class="gui glass" id="bossBar"><span id="bossName">MALAKAR, THE HOLLOW KING</span><div class="bar"><i class="ghost"></i><i class="fill"></i></div></div>
 <div class="gui glass" id="dlg"><img id="dlgImg" alt=""><div><small id="dlgK">SHILANGER</small><b id="dlgN"></b><p id="dlgP"></p></div></div>

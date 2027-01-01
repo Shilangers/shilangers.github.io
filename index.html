@@ -342,6 +342,17 @@ header.top svg.phoenix{width:46px;height:42px;filter:drop-shadow(0 0 8px rgba(25
 @keyframes fadeK{to{opacity:0;visibility:hidden}}
 #talkKey{bottom:calc(76px + env(safe-area-inset-bottom))}
 @media (max-width:600px){#obj{max-width:80vw;width:80vw;top:calc(98px + env(safe-area-inset-top))}#obj b{font-size:11.5px}#plate{width:40vw}#buildBtn{padding:7px 14px 7px 11px}#buildBtn b{font-size:11px}}
+#combo{right:calc(18px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));text-align:right;opacity:0;transition:opacity .3s}
+#combo.on{opacity:1}
+#combo b{display:block;font:900 44px/1 "Cinzel Decorative",serif;background:linear-gradient(180deg,#fff3c4,#e07a1c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(0,0,0,.8))}
+#combo small{font:700 10px Cinzel,serif;letter-spacing:3px;color:var(--cream);text-shadow:0 1px 6px #000}
+#combo.pop b{animation:cpop .25s}
+@keyframes cpop{40%{transform:scale(1.3)}}
+#streak{left:50%;top:32%;transform:translateX(-50%);font:900 clamp(26px,5vw,44px) "Cinzel Decorative",serif;background:linear-gradient(180deg,#fff,#ffc060 50%,#d0501c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 14px rgba(0,0,0,.9));opacity:0;white-space:nowrap}
+#streak.on{animation:streakIn 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes streakIn{0%{opacity:0;transform:translateX(-50%) scale(1.8)}15%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-16px)}}
+.pop.hp{color:#ffd0a0}
+.touch #combo{top:calc(150px + env(safe-area-inset-top))}
 </style>
 <section id="game" class="page">
 <header class="top glass"><h2><svg class="phoenix" viewBox="-220 -170 440 380"></svg><span>The Battle</span></h2><span class="hbtns"><button class="back glass" id="sndBtn" aria-label="Sound"><svg class="i"><use id="sndU" href="#i-sound"/></svg></button><button class="back glass" onclick="go('home')"><svg class="i"><use href="#i-back"/></svg>Home</button></span></header>
@@ -352,6 +363,7 @@ header.top svg.phoenix{width:46px;height:42px;filter:drop-shadow(0 0 8px rgba(25
 <div class="gui glass" id="obj"><small id="objK">OBJECTIVE</small><b id="objT">Build your castle</b><span class="glass" id="skipBtn">Sound the horn</span></div>
 <div class="gui glass" id="res"><div class="rrow"><span class="rb" id="rWbox"><svg class="i"><use href="#i-wood"/></svg><b id="rW">0</b><small>WOOD</small></span><span class="rb" id="rSbox"><svg class="i"><use href="#i-stone"/></svg><b id="rS">0</b><small>STONE</small></span></div><div class="clv"><small>CASTLE <span id="cNum">0 / 5</span></small><b id="cLvl">Empty Plot</b></div><button class="glass" id="buildBtn"><svg class="i"><use href="#i-hammer"/></svg><span><b id="bName">Build Timber Camp</b><span class="cost"><i><svg class="i"><use href="#i-wood"/></svg><em id="bW">10</em></i><i><svg class="i"><use href="#i-stone"/></svg><em id="bS">0</em></i></span></span></button><div class="clv vl"><small>VILLAGERS AT WORK</small><b id="rJ">0</b></div><div class="roster" id="roster"></div></div>
 <div class="gui" id="tags"></div>
+<div class="gui" id="combo"></div><div class="gui" id="streak"></div>
 <div class="gui" id="banner"><div id="banT"></div><small id="banS"></small></div>
 <div class="gui glass" id="bossBar"><span id="bossName">MALAKAR, THE HOLLOW KING</span><div class="bar"><i class="ghost"></i><i class="fill"></i></div></div>
 <div class="gui glass" id="dlg"><img id="dlgImg" alt=""><div><small id="dlgK">SHILANGER</small><b id="dlgN"></b><p id="dlgP"></p></div></div>
@@ -396,7 +408,7 @@ const LINES = [
 ];
 const STORY = [
   ['PROLOGUE', 'The Golden Village', 'Behind the old stone walls lies Shile, home of the seventeen Shilangers. For years the banners flew high and the laurel crowns shone.'],
-  ['PROLOGUE', 'The Shadow Legion', 'Now Malakar, the Hollow King, marches from the hills with an army of black-armored raiders. Tonight they reach the gate.'],
+  ['PROLOGUE', 'The Shadow Legion', 'Now Malakar, the Hollow King, marches from the hills with his Shadow Legion: raiders, swift runners, archers and giant brutes. Six waves will come.'],
   ['PROLOGUE', 'The Shilangers', 'The Shilangers are the villagers of Shile: woodcutters, stonemasons and builders. They cannot hold a blade against the Legion, but together you can build a castle.', true],
   ['PROLOGUE', 'Rise, Phoenix Knight', 'Take your pickaxe. Chop trees for wood and break rocks for stone, and the Shilangers will work beside you as villagers. Raise a castle from a timber camp to a golden citadel, then sound the horn and defeat the Hollow King.']
 ];
@@ -979,6 +991,8 @@ async function boot() {
       if (a.style === 2 && p > w) B.hips.position.y -= .12 * Math.sin(clamp((p - w) / (1 - w), 0, 1) * PI);
       B.lTh.rotation.x -= .25; B.rTh.rotation.x += .2; B.lSh.rotation.x += .2;
     }
+    if (c.atk && c.atk.bow) { const p = c.atk.t / c.atk.dur, k = p < c.atk.w ? ease(p / c.atk.w) : 1 - (p - c.atk.w) / (1 - c.atk.w);
+      B.lUA.rotation.set(-1.5, .2, 0); B.lFA.rotation.x = -.1; B.rUA.rotation.set(-1.45, 0, -.2 - .5 * k); B.rFA.rotation.x = -1.6 * k; B.spine.rotation.y = -.5; B.head.rotation.y = .4; }
     if (c.roll > 0) {
       const r = 1 - c.roll / .5, k = Math.sin(r * PI);
       B.hips.position.y -= .45 * k; B.spine.rotation.x += 1.1 * k; B.neck.rotation.x += .4 * k;
@@ -1110,21 +1124,35 @@ async function boot() {
      ============================================================ */
   let phase = 'prologue', wave = 0, waveQueue = [], spawnT = 0, restT = 0, hitStop = 0, shake = 0, flash = 0, hurt = 0, running = true, talkCount = 0, nearNpc = null, dlgT = 0, boss = null, endT = -1;
   const enemies = [];
-  const WAVES = [{ n: 3 }, { n: 5 }, { n: 2, boss: true }];
+  const WAVES = [
+    { raider: 3, runner: 2 },
+    { raider: 4, runner: 4 },
+    { raider: 4, runner: 3, archer: 3 },
+    { raider: 5, runner: 4, archer: 3, brute: 1 },
+    { raider: 5, runner: 6, archer: 4, brute: 2 },
+    { boss: 1, raider: 5, runner: 5, archer: 4, brute: 2 }
+  ];
+  const WNAME = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
   function setObj(k, t, skip) { $('objK').textContent = k; $('objT').textContent = t; $('skipBtn').style.display = skip ? '' : 'none'; }
   function banner(t, s) { const b = $('banner'); $('banT').textContent = t; $('banS').textContent = s || ''; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
   function say(c, text, kicker) { $('dlgImg').src = c.person.src; $('dlgN').textContent = c.name; $('dlgP').textContent = text; $('dlgK').textContent = kicker || 'SHILANGER'; $('dlg').classList.add('on'); dlgT = 4.8; }
   $('skipBtn').addEventListener('click', () => { if (phase === 'village') startWave(); });
   function startWave() {
     if (wave >= WAVES.length) return;
-    phase = 'wave'; const w = WAVES[wave]; waveQueue = []; for (let i = 0; i < w.n; i++) waveQueue.push('raider'); if (w.boss) waveQueue.push('boss');
-    spawnT = 1.2; sfx('horn'); banner(w.boss ? 'The Hollow King' : 'Wave ' + ['One', 'Two', 'Three'][wave], w.boss ? 'MALAKAR HAS COME FOR SHILE' : 'THE SHADOW LEGION ATTACKS');
+    phase = 'wave'; const w = WAVES[wave]; waveQueue = [];
+    for (const k in w) if (k !== 'boss') for (let i = 0; i < w[k]; i++) waveQueue.push(k);
+    for (let i = waveQueue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [waveQueue[i], waveQueue[j]] = [waveQueue[j], waveQueue[i]]; }
+    if (w.boss) waveQueue.splice(Math.min(3, waveQueue.length), 0, 'boss');
+    spawnT = 1.2; sfx('horn'); banner(w.boss ? 'The Hollow King' : 'Wave ' + WNAME[wave], w.boss ? 'MALAKAR AND HIS WHOLE LEGION' : w.brute ? 'BRUTES ARE COMING' : w.archer ? 'WATCH FOR ARCHERS' : 'THE SHADOW LEGION ATTACKS');
     $('waveLbl').textContent = 'WAVE ' + (wave + 1) + ' OF ' + WAVES.length;
     npcs.forEach(n => n.mode = 'safe');
   }
   function spawn(kind) {
-    const x = (Math.random() - .5) * 5, z = -WALL + 3 + Math.random() * 2;
-    const e = makeActor(kind === 'boss' ? 'boss' : 'raider', { x, z, hp: kind === 'boss' ? 320 : 60, scale: kind === 'boss' ? 1.38 : 1, name: kind === 'boss' ? 'Malakar' : 'Shadow Raider' });
+    const gate = kind === 'boss' ? 0 : Math.floor(Math.random() * 3), ga = [GATE, GATE + 1.3, GATE - 1.3][gate], gr = WALL - 3 - Math.random() * 2;
+    const x = Math.cos(ga) * gr + (Math.random() - .5) * 4, z = Math.sin(ga) * gr + (Math.random() - .5) * 4, K = KIND[kind];
+    const e = makeActor(kind === 'boss' ? 'boss' : 'raider', { x, z, hp: K.hp, scale: K.sc, name: K.name });
+    if (K.col) e.body.color.setHex(K.col);
+    if (kind === 'archer') { e.sword.visible = false; e.bow = new THREE.Mesh(bowGeo, M.wood); e.bow.rotation.set(0, PI / 2, 0); e.bow.position.set(0, -.05, 0); e.bow.castShadow = true; e.B.lH.add(e.bow); }
     e.kind = kind; e.state = 'march'; e.cool = 1 + Math.random(); e.side = Math.random() < .5 ? 1 : -1; e.token = false;
     enemies.push(e); if (kind === 'boss') { boss = e; $('bossBar').classList.add('on'); }
     burst(tmpA.set(x, 1, z), 30, 0x8a1020, 4);
@@ -1231,6 +1259,68 @@ async function boot() {
     return p.i < p.pts.length ? out.copy(p.pts[p.i]) : out.copy(target);
   }
   const tmpW = new V3(), tmpW2 = new V3();
+
+  /* ---------- the Shadow Legion: raiders, runners, brutes, archers ---------- */
+  const KIND = {
+    raider: { name: 'Shadow Raider', hp: 60, sc: 1, spd: 1, reach: 2.1, dmg: 12, dur: .95, w: .52, col: null, loot: ['wood', 2] },
+    runner: { name: 'Shadow Runner', hp: 34, sc: .86, spd: 1.55, reach: 1.9, dmg: 7, dur: .7, w: .45, col: 0x2a3550, loot: ['wood', 2] },
+    brute: { name: 'Shadow Brute', hp: 170, sc: 1.42, spd: .72, reach: 2.7, dmg: 26, dur: 1.3, w: .62, col: 0x5a2420, loot: ['stone', 6] },
+    archer: { name: 'Shadow Archer', hp: 45, sc: .95, spd: 1.05, reach: 2, dmg: 9, dur: 1.1, w: .72, col: 0x2a3a24, loot: ['wood', 3] },
+    boss: { name: 'Malakar', hp: 420, sc: 1.38, spd: 1, reach: 2.9, dmg: 22, dur: 1, w: .5, col: null, loot: ['stone', 12] }
+  };
+  const bowGeo = mergeGeometries([new THREE.TorusGeometry(.38, .022, 6, 20, PI * .9).rotateZ(PI * .05 - PI / 2), new THREE.CylinderGeometry(.004, .004, .74, 4)]);
+  // arrows: enemy arrows hurt the knight; golden castle arrows hunt the Legion
+  const arrows = [], arrowGeo = mergeGeometries([new THREE.CylinderGeometry(.015, .015, .8, 5).rotateX(PI / 2), new THREE.ConeGeometry(.04, .14, 6).rotateX(PI / 2).translate(0, 0, .45)]);
+  const arrowM = [new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: .8 }), new THREE.MeshStandardMaterial({ color: 0xffc060, emissive: 0xff9a20, emissiveIntensity: 2.2 })];
+  function shoot(from, to, friendly, lead) {
+    let a = arrows.find(x => x.life <= 0); if (!a) { if (arrows.length > 40) return; a = { m: new THREE.Mesh(arrowGeo, arrowM[0]), p: new V3(), v: new V3(), life: 0 }; a.m.castShadow = true; S.add(a.m); arrows.push(a); }
+    a.m.material = arrowM[friendly ? 1 : 0]; a.friendly = friendly; a.p.copy(from); a.stuck = 0;
+    const tgt = tmpB.copy(to); if (lead) tgt.addScaledVector(lead, from.distanceTo(to) / 24);
+    const dist = from.distanceTo(tgt), tFly = dist / 24; a.v.subVectors(tgt, from).divideScalar(tFly); a.v.y += 4 * tFly * .5; a.life = 4; a.m.visible = true; a.src = { pos: from.clone() };
+  }
+  function updateArrows(dt) {
+    for (const a of arrows) {
+      if (a.life <= 0) continue; a.life -= dt;
+      if (a.stuck) { if (a.life <= 0) a.m.visible = false; continue; }
+      a.v.y -= 4 * dt; a.p.addScaledVector(a.v, dt); a.m.position.copy(a.p); a.m.lookAt(tmpA.copy(a.p).add(a.v));
+      if (a.friendly) { for (const e of enemies) { if (e.deadT >= 0) continue; if (Math.hypot(e.pos.x - a.p.x, e.pos.z - a.p.z) < .6 * e.sc && a.p.y < e.root.position.y + 2 * e.sc) { e.hp -= 22; e.flash = .14; e.hitT = .3; burst(a.p, 14, 0xffc060, 4); a.life = 0; a.m.visible = false; if (e.hp <= 0) killEnemy(e); break; } } }
+      else if (hero.deadT < 0 && Math.hypot(hero.pos.x - a.p.x, hero.pos.z - a.p.z) < .55 && a.p.y < hero.root.position.y + 2) { a.src.pos.copy(a.p).sub(a.v); damageHero(9, a.src); a.life = 0; a.m.visible = false; continue; }
+      if (a.p.y < groundH(a.p.x, a.p.z)) { a.stuck = 1; a.life = 2.5; }
+    }
+  }
+  let towerT = 2;
+  function castleDefense(dt) {
+    if (phase !== 'wave' || level < 2) return; towerT -= dt; if (towerT > 0) return;
+    towerT = Math.max(.45, 2.2 - level * .35);
+    let best = null, bd = 34; for (const e of enemies) { if (e.deadT >= 0) continue; const d = Math.hypot(e.pos.x - SITE.x, e.pos.z - SITE.z); if (d < bd) { bd = d; best = e; } }
+    if (!best) return;
+    const tw = level >= 4 ? [[-8, -8], [8, -8], [-8, 8], [8, 8]][Math.floor(Math.random() * 4)] : [0, 0];
+    shoot(tmpC.set(SITE.x + tw[0], castle.position.y + (level >= 4 ? 7.5 : level >= 3 ? 10 : 6), SITE.z + tw[1]), tmpA.set(best.pos.x, best.root.position.y + 1.1 * best.sc, best.pos.z), true, best.vel);
+    if (Math.hypot(best.pos.x - hero.pos.x, best.pos.z - hero.pos.z) < 25) sfx('swing', .5);
+  }
+  // loot orbs: golden health orbs dropped by the Legion
+  const orbs = [], orbM = new THREE.SpriteMaterial({ map: soft, color: 0xffd070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+  function dropOrb(p) { const s = new THREE.Sprite(orbM); s.scale.setScalar(.9); S.add(s); orbs.push({ s, p: p.clone(), t: 0 }); }
+  function updateOrbs(dt) {
+    for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; o.s.position.set(o.p.x, groundH(o.p.x, o.p.z) + .7 + Math.sin(o.t * 4) * .15, o.p.z); o.s.scale.setScalar(.8 + Math.sin(o.t * 6) * .12);
+      const d = Math.hypot(o.p.x - hero.pos.x, o.p.z - hero.pos.z); if (d < 4) o.p.lerp(tmpA.set(hero.pos.x, 0, hero.pos.z), clamp(dt * (5 - d) * 1.5, 0, 1));
+      if (d < 1 || o.t > 25) { if (d < 1) { hero.hp = Math.min(100, hero.hp + 18); popup('+18 Health', tmpA.set(hero.pos.x, hero.root.position.y + 2.2, hero.pos.z), 'hp'); sfx('coin'); } S.remove(o.s); orbs.splice(i, 1); } }
+  }
+  // combos and kill streaks
+  let combo = 0, comboT = 0, streak = 0, streakT = 0;
+  function streakMsg(t) { const el = $('streak'); el.textContent = t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+  function addCombo() { combo++; comboT = 2.6; const el = $('combo'); el.innerHTML = `<b>${combo}</b><small>HIT COMBO</small>`; el.classList.toggle('on', combo >= 3); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  function killEnemy(e) {
+    if (e.deadT >= 0) return; e.hp = 0; e.deadT = 0; e.token = false; e.atk = null;
+    boom(tmpA.copy(e.pos).setY(e.root.position.y + 1), e.kind === 'boss' ? 2.2 : e.kind === 'brute' ? 1.4 : .8); physBlast(e.pos, 3, 7);
+    npcs.forEach(n => n.cheerT = 1.6 + Math.random());
+    const K = KIND[e.kind]; addRes(K.loot[0], K.loot[1], tmpA.set(e.pos.x, e.root.position.y + 2.4 * e.sc, e.pos.z), false);
+    if (Math.random() < (e.kind === 'brute' ? .9 : .3)) dropOrb(e.pos);
+    streak = streakT > 0 ? streak + 1 : 1; streakT = 2.4;
+    if (streak >= 2) streakMsg(['', '', 'Double Kill', 'Triple Kill', 'Multi Kill', 'Rampage'][Math.min(streak, 5)] || 'Unstoppable');
+    if (streak >= 5) streakMsg('Unstoppable');
+  }
+  function updateCombo(dt) { comboT -= dt; if (comboT <= 0 && combo) { combo = 0; $('combo').classList.remove('on'); } streakT -= dt; }
 
   /* ---------- castle economy: wood, stone, villagers at work ---------- */
   let level = 0, rising = null, buildCam = 0, cineK = 0, fireworks = 0, resT = 0;
@@ -1431,11 +1521,11 @@ async function boot() {
     physBlast(tmpA.copy(hero.pos).addScaledVector(f, 1.3), a.style === 2 ? 2.4 : 1.8, a.style === 2 ? 9 : 6, f);
     for (const e of enemies) {
       if (e.deadT >= 0) continue;
-      const to = tmpC.subVectors(e.pos, hero.pos).setY(0), d = to.length(); if (d > 2.7 + (e.kind === 'boss' ? .6 : 0) || f.dot(to.normalize()) < .3) continue;
+      const to = tmpC.subVectors(e.pos, hero.pos).setY(0), d = to.length(); if (d > 2.7 + (e.kind === 'boss' ? .6 : e.kind === 'brute' ? .4 : 0) || f.dot(to.normalize()) < .3) continue;
       any = true; e.hp -= a.dmg; e.hitT = a.style === 2 ? .55 : .35; e.hitBig = a.style === 2; e.hitSide = a.style === 1 ? -1 : 1; e.flash = .14; e.vel.addScaledVector(to, e.kind === 'boss' ? 1.5 : (a.style === 2 ? 7 : 4));
-      if (e.kind !== 'boss' || a.style === 2) { e.stag = e.kind === 'boss' ? .35 : .5; e.atk = null; e.token = false; }
+      if ((e.kind !== 'boss' && e.kind !== 'brute') || a.style === 2) { e.stag = e.kind === 'boss' ? .35 : .5; e.atk = null; e.token = false; }
       burst(tmpA.copy(e.pos).setY(e.pos.y + 1.2 * e.sc), a.style === 2 ? 40 : 24, 0xffc060, a.style === 2 ? 9 : 6);
-      if (e.hp <= 0) { e.hp = 0; e.deadT = 0; e.token = false; kills++; boom(tmpA.copy(e.pos).setY(e.root.position.y + 1), e.kind === 'boss' ? 2.2 : .8); physBlast(e.pos, 3, 7); npcs.forEach(n => n.cheerT = 1.6 + Math.random()); }
+      addCombo(); if (e.hp <= 0) { kills++; killEnemy(e); }
     }
     if (any) clash('hit');
     if (any) { hitStop = Math.max(hitStop, a.style === 2 ? .14 : .075); shake = Math.max(shake, a.style === 2 ? .55 : .28); flash = a.style === 2 ? .18 : .07; }
@@ -1450,6 +1540,7 @@ async function boot() {
   }
   function faces(el, list) { el.innerHTML = ''; list.forEach((p, i) => { const im = new Image(); im.src = p.src; im.alt = p.name; im.style.animationDelay = i * 40 + 'ms'; el.appendChild(im); }); }
   function reset() {
+    arrows.forEach(a => { a.life = 0; a.m.visible = false; }); orbs.forEach(o => S.remove(o.s)); orbs.length = 0;
     enemies.forEach(e => { S.remove(e.root); if (e.tag) e.tag.remove(); const i = actors.indexOf(e); if (i >= 0) actors.splice(i, 1); }); enemies.length = 0; boss = null;
     hero.pos.set(0, 0, 10); hero.vel.set(0, 0, 0); hero.hp = 100; hero.st = 100; hero.deadT = -1; hero.atk = null; hero.face = PI; hero.roll = 0;
     wave = 0; talkCount = 0; npcs.forEach(n => { n.mode = 'wander'; n.talked = false; n.pos.copy(n.home); n.cheerT = 0; });
@@ -1535,7 +1626,7 @@ async function boot() {
       if (e.deadT >= 0) { e.deadT += dt; if (e.deadT > 5 && !e.gone) { e.gone = true; S.remove(e.root); } continue; }
       e.stag -= dt; e.flash -= dt;
       const to = tmpC.subVectors(hero.pos, e.pos).setY(0), d = to.length(); to.normalize();
-      const boss_ = e.kind === 'boss', reach = boss_ ? 2.9 : 2.1;
+      const boss_ = e.kind === 'boss', K = KIND[e.kind], reach = K.reach, archer = e.kind === 'archer';
       let tv = new V3();
       if (hero.deadT >= 0) { e.atk = null; e.face = angLerp(e.face, Math.atan2(to.x, to.z), dt * 3); }
       else if (e.stag > 0) { }
@@ -1544,22 +1635,32 @@ async function boot() {
         if (p < a.w) e.face = angLerp(e.face, Math.atan2(to.x, to.z), dt * 6);
         if (e.blade) e.blade.emissiveIntensity = p < a.w + a.sw ? 3 * Math.min(1, p / a.w) : 0;
         if (p > a.w && p < a.w + a.sw) tv.copy(fwd(e)).multiplyScalar(boss_ ? 2 : 3);
+        if (!a.hit && p >= a.w + a.sw * .5 && a.bow) { a.hit = true; e.B.lH.updateWorldMatrix(true, false); shoot(tmpC.setFromMatrixPosition(e.B.lH.matrixWorld), tmpA.set(hero.pos.x, hero.root.position.y + 1.2, hero.pos.z), false, hero.vel); }
         if (!a.hit && p >= a.w + a.sw * .5) {
           a.hit = true; const f = fwd(e).clone(); const toH = tmpB.subVectors(hero.pos, e.pos).setY(0); const dd = toH.length();
           if (dd < reach + .4 && f.dot(toH.normalize()) > .35) damageHero(a.dmg, e);
+          if (e.kind === 'brute') { burst(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.2), 40, 0xc0a080, 7); shake = Math.max(shake, .35); physBlast(tmpA, 3.5, 9); }
           if (boss_ && a.style === 2) { burst(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.2), 50, 0xff8030, 8); shake = Math.max(shake, .5); boom(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.6), 1.4); physBlast(tmpA, 4.5, 12); }
         }
-        if (a.t >= a.dur) { e.atk = null; e.token = false; tokens--; e.cool = (boss_ ? 1.1 : 1.6) + Math.random() * 1.4; if (e.blade) e.blade.emissiveIntensity = 0; }
+        if (a.t >= a.dur) { e.atk = null; if (e.token) tokens--; e.token = false; e.cool = (boss_ ? 1.1 : archer ? 2.2 : e.kind === 'runner' ? 1 : 1.6) + Math.random() * 1.4; if (e.blade) e.blade.emissiveIntensity = 0; }
       } else {
         e.cool -= dt; e.face = angLerp(e.face, Math.atan2(to.x, to.z), dt * 5);
-        if (e.state === 'march') { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(3.4); e.face = angLerp(e.face, Math.atan2(tv.x, tv.z), dt * 5); if (d < 10 || Math.hypot(e.pos.x, e.pos.z) < WALL - 6) e.state = 'engage'; }
+        if (e.state === 'march') { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(3.4 * K.spd); e.face = angLerp(e.face, Math.atan2(tv.x, tv.z), dt * 5); if (d < 10 || Math.hypot(e.pos.x, e.pos.z) < WALL - 6) e.state = 'engage'; }
+        else if (archer) {
+          const tan = tmpB.set(-to.z, 0, to.x).multiplyScalar(e.side * 1.4), radial = d < 8 ? -3 : d > 14 ? 3.2 : 0;
+          if (d > 16) { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(3.6); }
+          else tv.copy(to).multiplyScalar(radial).add(tan);
+          if (Math.random() < dt * .25) e.side *= -1;
+          if (e.cool <= 0 && d < 22) e.atk = { t: 0, dur: K.dur, w: K.w, sw: .1, style: 1, hit: false, dmg: K.dmg, bow: true };
+        }
         else {
-          const wantAtk = e.cool <= 0 && (e.token || tokens < 2 || boss_);
+          const wantAtk = e.cool <= 0 && (e.token || tokens < 3 || boss_);
           if (wantAtk && !e.token && !boss_) { e.token = true; tokens++; }
           if (wantAtk) {
-            if (d > 4) { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(boss_ ? 3.4 : 4.2); }
-            else if (d > reach - .2) tv.copy(to).multiplyScalar(boss_ ? 3.4 : 4.2);
-            else { const style = boss_ ? (Math.random() < .5 ? 2 : 0) : (Math.random() < .5 ? 0 : 1); e.atk = { t: 0, dur: boss_ ? (style === 2 ? 1.35 : 1.0) : .95, w: boss_ ? (style === 2 ? .55 : .5) : .52, sw: .16, style, hit: false, dmg: boss_ ? (style === 2 ? 30 : 22) : 12 }; }
+            if (d > 4) { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar((boss_ ? 3.4 : 4.2) * K.spd); }
+            else if (d > reach - .2) tv.copy(to).multiplyScalar((boss_ ? 3.4 : 4.2) * K.spd);
+            else if (boss_) { const style = Math.random() < .5 ? 2 : 0; e.atk = { t: 0, dur: style === 2 ? 1.35 : 1.0, w: style === 2 ? .55 : .5, sw: .16, style, hit: false, dmg: style === 2 ? 30 : 22 }; }
+            else { const style = e.kind === 'brute' ? 2 : Math.random() < .5 ? 0 : 1; e.atk = { t: 0, dur: K.dur, w: K.w, sw: .16, style, hit: false, dmg: K.dmg }; }
           } else {
             const tan = tmpB.set(-to.z, 0, to.x).multiplyScalar(e.side * 1.6);
             const radial = d < 3.4 ? -1.8 : d > 4.8 ? 2.2 : 0;
@@ -1572,8 +1673,8 @@ async function boot() {
       if (e.body.emissive) { e.body.emissive.setRGB(1, .5, .3); e.body.emissiveIntensity = Math.max(0, e.flash) * 14; }
     }
     if (phase === 'wave') {
-      spawnT -= dt; if (waveQueue.length && spawnT <= 0) { spawn(waveQueue.shift()); spawnT = 1.1; }
       const alive = aliveEnemies().length;
+      spawnT -= dt; if (waveQueue.length && spawnT <= 0 && alive < 9) { spawn(waveQueue.shift()); spawnT = .8; }
       setObj('WAVE ' + (wave + 1) + ' OF ' + WAVES.length, boss && boss.deadT < 0 ? 'Defeat Malakar, the Hollow King' : `Defeat the Shadow Legion (${alive + waveQueue.length} remaining)`, false);
       if (!waveQueue.length && alive === 0) {
         wave++;
@@ -1689,7 +1790,7 @@ async function boot() {
     if (hitStop > 0) { hitStop -= rdt; dt = rdt * .03; }
     T += dt; windU.value = T; wind.set(Math.sin(T * .3) * 6 + 9, 0, Math.cos(T * .23) * 4 + 3);
     if (phase !== 'prologue') { updateHero(dt); updateEnemies(dt); }
-    updateAmb(rdt); updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate(); physStep(dt); updateBooms(dt);
+    updateAmb(rdt); updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate(); physStep(dt); updateBooms(dt); updateArrows(dt); castleDefense(dt); updateOrbs(dt); updateCombo(rdt);
     actors.forEach(c => animate(c, dt));
     updateCape(dt); updateTrail(dt); updateFx(dt, dt);
     if (dlgT > 0) { dlgT -= rdt; if (dlgT <= 0) $('dlg').classList.remove('on'); }
@@ -1712,7 +1813,7 @@ async function boot() {
     updateHud();
     comp.render(rdt);
   }
-  window.__shile = { hero, npcs, enemies, nodes, res, build, cam: v => camDist = v, yaw: v => camYaw = v, pitch: v => camPitch = v, level: () => level, busy: () => !!rising };
+  window.__shile = { hero, npcs, enemies, nodes, res, build, cam: v => camDist = v, yaw: v => camYaw = v, pitch: v => camPitch = v, level: () => level, busy: () => !!rising, setWave: v => wave = v, start: () => startWave(), enemiesN: () => aliveEnemies().map(e => e.kind).join(',') };
   prog(.95, 'WEAVING THE NAVMESH'); await yieldFrame(); buildNav();
   prog(1, 'READY'); await yieldFrame();
   $('gload').classList.add('hide'); setTimeout(() => $('gload').remove(), 900);
