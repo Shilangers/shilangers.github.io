@@ -54,7 +54,14 @@ async function boot() {
     import('three/addons/utils/BufferGeometryUtils.js')
   ]);
   const { EffectComposer } = mods[0], { RenderPass } = mods[1], { UnrealBloomPass } = mods[2],
-    { ShaderPass } = mods[3], { OutputPass } = mods[4], { mergeGeometries } = mods[5];
+    { ShaderPass } = mods[3], { OutputPass } = mods[4], { mergeGeometries, mergeVertices } = mods[5];
+  // open-source engines compiled to WebAssembly: Jolt Physics, Recast Navigation, meshoptimizer
+  const CDN = 'https://cdn.jsdelivr.net/npm/';
+  const libP = Promise.all([
+    import(CDN + 'jolt-physics@1.1.2/dist/jolt-physics.wasm.js').then(m => m.default()).catch(e => (console.warn('Jolt', e), null)),
+    Promise.all([import(CDN + '@recast-navigation/core@0.44.0/+esm'), import(CDN + '@recast-navigation/generators@0.44.0/+esm'), import(CDN + '@recast-navigation/wasm@0.44.0/dist/recast-navigation.wasm-compat.js')]).then(async ([R_, G_, W_]) => { await R_.init(W_.default); return { R: R_, G: G_ }; }).catch(e => (console.warn('Recast', e), null)),
+    import(CDN + 'meshoptimizer@1.3.0/meshopt_simplifier.js').then(async m => { await m.MeshoptSimplifier.ready; return m.MeshoptSimplifier; }).catch(e => (console.warn('meshoptimizer', e), null))
+  ]);
   const V3 = THREE.Vector3, PI = Math.PI, TAU = PI * 2;
   const L = (a, b, t) => a + (b - a) * t;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -222,6 +229,7 @@ async function boot() {
     houses.push({ a, r, g });
   }
   // trees and rocks: procedural meshes, GPU instanced
+  prog(.55, 'LOADING PHYSICS AND NAVIGATION'); const [Jolt, RC, MS] = await libP;
   prog(.58, 'PLANTING THE FOREST'); await yieldFrame();
   let TREE_G, ROCK_G; const SITE = new V3(0, 0, 31);
   {
@@ -231,10 +239,13 @@ async function boot() {
     const blob = (r, x, y, z, s) => { const g = new THREE.IcosahedronGeometry(r, 3); const p = g.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.addScaledVector(n, (noise2(v.x * 1.6 + s, v.y * 1.6 + v.z * 1.3, s) - .5) * r * .55); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g.translate(x, y, z); };
     const crown = mergeGeometries([blob(2.1, 0, 5.6, 0, 1), blob(1.6, 1.2, 4.9, .4, 2), blob(1.5, -1, 5, -.6, 3), blob(1.3, .2, 6.8, .2, 4)]);
     TREE_G = [trunk, crown]; const spots = [];
+    // meshoptimizer: a lighter crown for the distant forest
+    let crownFar = crown;
+    if (MS) try { const g = mergeVertices(crown.clone().deleteAttribute('normal').deleteAttribute('uv'), 1e-4), ix = new Uint32Array(g.index.array); const [out] = MS.simplify(ix, g.attributes.position.array, 3, Math.floor(ix.length * .2 / 3) * 3, .06); g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); crownFar = g; console.log('meshoptimizer: tree crown ' + crown.attributes.position.count / 3 + ' -> ' + out.length / 3 + ' triangles'); } catch (e) { console.warn('meshopt', e); }
     for (let i = 0; i < 420 && spots.length < (LOW ? 140 : 230); i++) { const a = hash(i, 5, 2) * TAU, r = 66 + hash(i, 6, 2) * 150; if (Math.abs(((a - GATE + PI) % TAU + TAU) % TAU - PI) < .12 && r < 110) continue; spots.push([Math.cos(a) * r, Math.sin(a) * r]); }
     [[20, 30], [-26, 22], [30, -12], [-32, -14], [-12, -36]].forEach(s => spots.push(s));
     const tm = new THREE.InstancedMesh(trunk, M.wood, spots.length);
-    const fm = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ roughness: .88, color: 0xffffff }), spots.length);
+    const fm = new THREE.InstancedMesh(crownFar, new THREE.MeshStandardMaterial({ roughness: .88, color: 0xffffff }), spots.length);
     const d = new THREE.Object3D(), col = new THREE.Color();
     spots.forEach(([x, z], i) => { d.position.set(x, groundH(x, z) - .2, z); d.rotation.y = hash(i, 7, 1) * TAU; d.scale.setScalar(.8 + hash(i, 8, 1) * .9); d.updateMatrix(); tm.setMatrixAt(i, d.matrix); fm.setMatrixAt(i, d.matrix);
       const au = hash(i, 9, 1); col.setHSL(au > .8 ? .07 + au * .03 : .22 + au * .08, .5 + au * .2, au > .8 ? .38 : .2 + au * .08); fm.setColorAt(i, col);
@@ -760,6 +771,96 @@ async function boot() {
       const n = AC.createBufferSource(), bf = AC.createBiquadFilter(); n.buffer = buf; bf.type = kind === 'swing' ? 'bandpass' : 'highpass'; bf.frequency.value = kind === 'swing' ? 900 : 2500; n.connect(bf); bf.connect(out); n.start(t);
     } catch (e) { }
   }
+  /* ============================================================
+     JOLT PHYSICS: destructible brick walls, crates and barrels (WebAssembly)
+     ============================================================ */
+  const PHYS = { bodies: [] };
+  if (Jolt) { try {
+    const settings = new Jolt.JoltSettings();
+    const ofl = new Jolt.ObjectLayerPairFilterTable(2); ofl.EnableCollision(0, 1); ofl.EnableCollision(1, 1);
+    const bpi = new Jolt.BroadPhaseLayerInterfaceTable(2, 2); bpi.MapObjectToBroadPhaseLayer(0, new Jolt.BroadPhaseLayer(0)); bpi.MapObjectToBroadPhaseLayer(1, new Jolt.BroadPhaseLayer(1));
+    settings.mObjectLayerPairFilter = ofl; settings.mBroadPhaseLayerInterface = bpi;
+    settings.mObjectVsBroadPhaseLayerFilter = new Jolt.ObjectVsBroadPhaseLayerFilterTable(bpi, 2, ofl, 2);
+    PHYS.jolt = new Jolt.JoltInterface(settings); Jolt.destroy(settings);
+    PHYS.bi = PHYS.jolt.GetPhysicsSystem().GetBodyInterface(); PHYS.v = new Jolt.Vec3(0, 0, 0);
+    const bi = PHYS.bi;
+    const add = (shape, x, y, z, ry, dyn, mesh, i) => {
+      const cs = new Jolt.BodyCreationSettings(shape, new Jolt.RVec3(x, y, z), new Jolt.Quat(0, Math.sin(ry / 2), 0, Math.cos(ry / 2)), dyn ? Jolt.EMotionType_Dynamic : Jolt.EMotionType_Static, dyn ? 1 : 0);
+      cs.mFriction = .75; cs.mRestitution = .12; const b = bi.CreateBody(cs); Jolt.destroy(cs); bi.AddBody(b.GetID(), Jolt.EActivation_DontActivate);
+      if (dyn) { PHYS.bodies.push({ b, id: b.GetID(), mesh, i, x, y, z }); nodeD.position.set(x, y, z); nodeD.quaternion.set(0, Math.sin(ry / 2), 0, Math.cos(ry / 2)); nodeD.scale.setScalar(1); nodeD.updateMatrix(); mesh.setMatrixAt(i, nodeD.matrix); }
+    };
+    add(new Jolt.BoxShape(new Jolt.Vec3(60, .5, 60), .05, null), 0, -.44, 0, 0, false);
+    const spots = { brick: [], crate: [], barrel: [] };
+    [.3, PI - .3, -.95, -PI + .95].forEach(a => { const cx = Math.cos(a) * 12.6, cz = Math.sin(a) * 12.6, tx = -Math.sin(a), tz = Math.cos(a), ry = -Math.atan2(tz, tx);
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 5; i++) { if (j % 2 && i === 4) continue; const o = (i - 2 + (j % 2 ? .5 : 0)) * .62; spots.brick.push([cx + tx * o, .06 + .155 + j * .31, cz + tz * o, ry]); } });
+    [PI / 2 - .55, PI / 2 + .55].forEach(a => { const cx = Math.cos(a) * 13, cz = Math.sin(a) * 13, tx = -Math.sin(a), tz = Math.cos(a), ry = -Math.atan2(tz, tx);
+      [[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]].forEach(([o, j]) => spots.crate.push([cx + tx * o * .74, .06 + .35 + j * .71, cz + tz * o * .74, ry + (Math.random() - .5) * .2])); });
+    [-PI / 2 - .5, -PI / 2 + .5].forEach(a => { const cx = Math.cos(a) * 11.5, cz = Math.sin(a) * 11.5; [[0, 0], [.64, 0], [0, .64], [.64, .64]].forEach(([dx, dz]) => spots.barrel.push([cx + dx, .06 + .45, cz + dz, Math.random() * 3])); });
+    const barrelM = new THREE.MeshStandardMaterial({ map: TEX.wood.map, normalMap: TEX.wood.normalMap, roughnessMap: TEX.wood.roughnessMap, color: 0x9a6a3a, roughness: 1 });
+    const defs = { brick: [(g => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .22 + Math.random() * .0, u.getY(i) * .12); return g; })(new THREE.BoxGeometry(.6, .3, .3)), M.wall, new Jolt.BoxShape(new Jolt.Vec3(.3, .15, .15), .02, null)], crate: [new THREE.BoxGeometry(.7, .7, .7), M.wood, new Jolt.BoxShape(new Jolt.Vec3(.35, .35, .35), .03, null)], barrel: [new THREE.CylinderGeometry(.3, .3, .9, 16), barrelM, new Jolt.CylinderShape(.45, .3, .03, null)] };
+    for (const k in spots) { const [g, m, sh] = defs[k], im = new THREE.InstancedMesh(g, m, spots[k].length); im.castShadow = im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; S.add(im); spots[k].forEach(([x, y, z, ry], i) => add(sh, x, y, z, ry, true, im, i)); }
+    console.log('Jolt Physics: ' + PHYS.bodies.length + ' rigid bodies');
+  } catch (e) { console.warn('Jolt setup failed', e); PHYS.jolt = null; } }
+  function kick(p, vx, vy, vz) { PHYS.v.Set(vx, vy, vz); PHYS.bi.AddLinearVelocity(p.id, PHYS.v); PHYS.v.Set((Math.random() - .5) * 6, (Math.random() - .5) * 6, (Math.random() - .5) * 6); PHYS.bi.SetAngularVelocity(p.id, PHYS.v); PHYS.bi.ActivateBody(p.id); }
+  function physBlast(c, radius, power, dir) {
+    if (!PHYS.jolt) return;
+    for (const p of PHYS.bodies) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > radius) continue; const f = power * (1 - d / radius * .6), nx = dx / (d || 1), nz = dz / (d || 1); kick(p, (nx + (dir ? dir.x : 0)) * f, f * .45 + 1.5, (nz + (dir ? dir.z : 0)) * f); }
+  }
+  function physStep(dt) {
+    if (!PHYS.jolt) return;
+    for (const c of actors) { if (c.deadT >= 0) continue; const sp = Math.hypot(c.vel.x, c.vel.z); if (sp < .6) continue;
+      for (const p of PHYS.bodies) { if (p.y > 1.8) continue; const dx = p.x - c.pos.x, dz = p.z - c.pos.z, d = Math.hypot(dx, dz); if (d < .7 * c.sc && d > .01 && !p.kt) { p.kt = .25; kick(p, c.vel.x * .9 + dx / d * 1.5, 1.2, c.vel.z * .9 + dz / d * 1.5); } } }
+    PHYS.jolt.Step(clamp(dt, 1 / 240, 1 / 30), 1);
+    for (const p of PHYS.bodies) {
+      if (p.kt > 0) p.kt -= dt;
+      if (!PHYS.bi.IsActive(p.id)) continue;
+      const ps = p.b.GetPosition(), q = p.b.GetRotation(); p.x = ps.GetX(); p.y = ps.GetY(); p.z = ps.GetZ();
+      nodeD.position.set(p.x, p.y, p.z); nodeD.quaternion.set(q.GetX(), q.GetY(), q.GetZ(), q.GetW()); nodeD.scale.setScalar(p.y < -3 ? .0001 : 1); nodeD.updateMatrix();
+      p.mesh.setMatrixAt(p.i, nodeD.matrix); p.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  /* ---------- fire explosions: additive fireball, smoke and shockwave ---------- */
+  const booms = [];
+  { const fm = new THREE.SpriteMaterial({ map: soft, color: 0xff9a40, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), rm = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (let i = 0; i < 8; i++) { const f = new THREE.Sprite(fm.clone()), c = new THREE.Sprite(fm.clone()), r = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 48).rotateX(-PI / 2), rm.clone()); c.material.color.set(0xfff2c8); [f, c, r].forEach(o => { o.visible = false; S.add(o); }); booms.push({ f, c, r, t: 1, s: 1 }); } }
+  let boomI = 0;
+  function boom(p, s) { const b = booms[boomI++ % booms.length]; b.t = 0; b.s = s; b.f.position.copy(p); b.c.position.copy(p); b.r.position.set(p.x, groundH(p.x, p.z) + .15, p.z); [b.f, b.c, b.r].forEach(o => o.visible = true); burst(p, Math.round(30 * s), 0xff7a20, 7 * s); }
+  function updateBooms(dt) { for (const b of booms) { if (b.t >= 1) continue; b.t = Math.min(1, b.t + dt * 1.6); const e = easeOut(b.t), k = 1 - b.t; b.f.scale.setScalar(b.s * (1 + e * 5)); b.f.material.opacity = k * k; b.c.scale.setScalar(b.s * (.6 + e * 2)); b.c.material.opacity = Math.max(0, 1 - b.t * 3); b.r.scale.setScalar(b.s * (.5 + e * 9)); b.r.material.opacity = k * .8; if (b.t >= 1) [b.f, b.c, b.r].forEach(o => o.visible = false); } }
+
+  /* ============================================================
+     RECAST NAVIGATION: a navmesh over the village for enemies and villagers
+     ============================================================ */
+  let NAV = null;
+  function buildNav() {
+    if (!RC) return;
+    try {
+      const t0 = performance.now(), pos = [], idx = [], N = 62, S2 = N + 1;
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = -62 + i * 2, z = -62 + j * 2; pos.push(x, groundH(x, z), z); }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * S2 + i, b = a + 1, c = a + S2, d = c + 1; idx.push(a, c, b, b, c, d); }
+      for (const o of obstacles) { if (o.r <= 0 || Math.hypot(o.x, o.z) > 62) continue; const y0 = groundH(o.x, o.z) - .5, y1 = y0 + 2, r = o.r, v = pos.length / 3;
+        [[-r, -r], [r, -r], [r, r], [-r, r]].forEach(([dx, dz]) => pos.push(o.x + dx, y0, o.z + dz)); [[-r, -r], [r, -r], [r, r], [-r, r]].forEach(([dx, dz]) => pos.push(o.x + dx, y1, o.z + dz));
+        for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; idx.push(v + k, v + k2, v + 4 + k2, v + k, v + 4 + k2, v + 4 + k); }
+        idx.push(v + 4, v + 5, v + 6, v + 4, v + 6, v + 7); }
+      const r = RC.G.generateSoloNavMesh(pos, idx, { cs: .4, ch: .2, walkableSlopeAngle: 40, walkableHeight: 10, walkableClimb: 3, walkableRadius: 1, maxEdgeLen: 24, maxSimplificationError: 1.3, minRegionArea: 8, mergeRegionArea: 20, maxVertsPerPoly: 6, detailSampleDist: 6, detailSampleMaxError: 1 });
+      if (!r.success) throw new Error(r.error || 'navmesh failed');
+      const old = NAV; NAV = { m: r.navMesh, q: new RC.R.NavMeshQuery(r.navMesh) }; actors.forEach(c => c.nav = null);
+      if (old) try { old.q.destroy(); old.m.destroy(); } catch (e) { }
+      console.log('Recast navmesh built in ' + Math.round(performance.now() - t0) + ' ms');
+    } catch (e) { console.warn('navmesh', e); }
+  }
+  const navExt = { x: 3, y: 4, z: 3 };
+  function navDir(c, target, out) {
+    if (!NAV) return out.copy(target);
+    const p = c.nav || (c.nav = { pts: [], i: 0, tx: 1e9, tz: 1e9, time: -9 });
+    if (Math.hypot(target.x - p.tx, target.z - p.tz) > 1.5 || T - p.time > 2.5 || p.i >= p.pts.length) {
+      let res_ = null; try { res_ = NAV.q.computePath({ x: c.pos.x, y: groundH(c.pos.x, c.pos.z), z: c.pos.z }, { x: target.x, y: groundH(target.x, target.z), z: target.z }, { halfExtents: navExt }); } catch (e) { }
+      p.pts = res_ && res_.success ? res_.path.map(v => new V3(v.x, 0, v.z)) : []; p.i = 1; p.tx = target.x; p.tz = target.z; p.time = T;
+    }
+    while (p.i < p.pts.length - 1 && Math.hypot(p.pts[p.i].x - c.pos.x, p.pts[p.i].z - c.pos.z) < .8) p.i++;
+    return p.i < p.pts.length ? out.copy(p.pts[p.i]) : out.copy(target);
+  }
+  const tmpW = new V3(), tmpW2 = new V3();
+
   /* ---------- castle economy: wood, stone, villagers at work ---------- */
   let level = 0, rising = null, buildCam = 0, cineK = 0, fireworks = 0, resT = 0;
   const res = { wood: 0, stone: 0 };
@@ -820,7 +921,7 @@ async function boot() {
       if (r.k >= 1) {
         if (r.old) r.old.visible = false;
         r.ob.forEach(o => obstacles.push(o)); if (r.oldOb) r.oldOb.forEach(o => { const i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); });
-        if (r.idx === 4) raiseBanners();
+        if (r.idx === 4) raiseBanners(); buildNav(); boom(tmpA.set(SITE.x, castle.position.y + 8, SITE.z), 2.5);
         fireworks = 2.6; npcs.forEach(n => n.cheerT = 2 + Math.random()); sfx('fanfare'); rising = null;
         if (level >= CASTLE.length) banner('Citadel Complete', 'THE PHOENIX HAS A HOME');
       }
@@ -920,13 +1021,14 @@ async function boot() {
   function flashHurt() { hurt = 1; $('game').classList.remove('shake'); void $('game').offsetWidth; $('game').classList.add('shake'); }
   function hitEnemies() {
     const a = hero.atk, f = fwd(hero).clone(); let any = false, kills = 0;
+    physBlast(tmpA.copy(hero.pos).addScaledVector(f, 1.3), a.style === 2 ? 2.4 : 1.8, a.style === 2 ? 9 : 6, f);
     for (const e of enemies) {
       if (e.deadT >= 0) continue;
       const to = tmpC.subVectors(e.pos, hero.pos).setY(0), d = to.length(); if (d > 2.7 + (e.kind === 'boss' ? .6 : 0) || f.dot(to.normalize()) < .3) continue;
       any = true; e.hp -= a.dmg; e.hitT = a.style === 2 ? .55 : .35; e.hitBig = a.style === 2; e.hitSide = a.style === 1 ? -1 : 1; e.flash = .14; e.vel.addScaledVector(to, e.kind === 'boss' ? 1.5 : (a.style === 2 ? 7 : 4));
       if (e.kind !== 'boss' || a.style === 2) { e.stag = e.kind === 'boss' ? .35 : .5; e.atk = null; e.token = false; }
       burst(tmpA.copy(e.pos).setY(e.pos.y + 1.2 * e.sc), a.style === 2 ? 40 : 24, 0xffc060, a.style === 2 ? 9 : 6);
-      if (e.hp <= 0) { e.hp = 0; e.deadT = 0; e.token = false; kills++; npcs.forEach(n => n.cheerT = 1.6 + Math.random()); }
+      if (e.hp <= 0) { e.hp = 0; e.deadT = 0; e.token = false; kills++; boom(tmpA.copy(e.pos).setY(e.root.position.y + 1), e.kind === 'boss' ? 2.2 : .8); physBlast(e.pos, 3, 7); npcs.forEach(n => n.cheerT = 1.6 + Math.random()); }
     }
     if (any) clash('hit');
     if (any) { hitStop = Math.max(hitStop, a.style === 2 ? .14 : .075); shake = Math.max(shake, a.style === 2 ? .55 : .28); flash = a.style === 2 ? .18 : .07; }
@@ -1038,17 +1140,18 @@ async function boot() {
         if (!a.hit && p >= a.w + a.sw * .5) {
           a.hit = true; const f = fwd(e).clone(); const toH = tmpB.subVectors(hero.pos, e.pos).setY(0); const dd = toH.length();
           if (dd < reach + .4 && f.dot(toH.normalize()) > .35) damageHero(a.dmg, e);
-          if (boss_ && a.style === 2) { burst(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.2), 50, 0xff8030, 8); shake = Math.max(shake, .5); }
+          if (boss_ && a.style === 2) { burst(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.2), 50, 0xff8030, 8); shake = Math.max(shake, .5); boom(tmpA.copy(e.pos).addScaledVector(f, 2).setY(.6), 1.4); physBlast(tmpA, 4.5, 12); }
         }
         if (a.t >= a.dur) { e.atk = null; e.token = false; tokens--; e.cool = (boss_ ? 1.1 : 1.6) + Math.random() * 1.4; if (e.blade) e.blade.emissiveIntensity = 0; }
       } else {
         e.cool -= dt; e.face = angLerp(e.face, Math.atan2(to.x, to.z), dt * 5);
-        if (e.state === 'march') { tv.copy(to).multiplyScalar(3.4); if (d < 10 || Math.hypot(e.pos.x, e.pos.z) < WALL - 6) e.state = 'engage'; }
+        if (e.state === 'march') { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(3.4); e.face = angLerp(e.face, Math.atan2(tv.x, tv.z), dt * 5); if (d < 10 || Math.hypot(e.pos.x, e.pos.z) < WALL - 6) e.state = 'engage'; }
         else {
           const wantAtk = e.cool <= 0 && (e.token || tokens < 2 || boss_);
           if (wantAtk && !e.token && !boss_) { e.token = true; tokens++; }
           if (wantAtk) {
-            if (d > reach - .2) tv.copy(to).multiplyScalar(boss_ ? 3.4 : 4.2);
+            if (d > 4) { const w = navDir(e, hero.pos, tmpW); tv.set(w.x - e.pos.x, 0, w.z - e.pos.z).normalize().multiplyScalar(boss_ ? 3.4 : 4.2); }
+            else if (d > reach - .2) tv.copy(to).multiplyScalar(boss_ ? 3.4 : 4.2);
             else { const style = boss_ ? (Math.random() < .5 ? 2 : 0) : (Math.random() < .5 ? 0 : 1); e.atk = { t: 0, dur: boss_ ? (style === 2 ? 1.35 : 1.0) : .95, w: boss_ ? (style === 2 ? .55 : .5) : .52, sw: .16, style, hit: false, dmg: boss_ ? (style === 2 ? 30 : 22) : 12 }; }
           } else {
             const tan = tmpB.set(-to.z, 0, to.x).multiplyScalar(e.side * 1.6);
@@ -1096,6 +1199,7 @@ async function boot() {
         }
       }
       else if (n.mode === 'gather') { const a = n.gi / npcs.length * TAU; goal = tmpB.set(hero.pos.x + Math.cos(a) * 4.2, 0, hero.pos.z + Math.sin(a) * 4.2); spd = 3.5; }
+      if (goal && NAV && n.mode !== 'gather' && Math.hypot(goal.x - n.pos.x, goal.z - n.pos.z) > 3) goal = navDir(n, goal, tmpW2);
       n.pick.visible = !!n.job && n.mode !== 'gather'; n.cW.visible = n.carry > 0 && n.job === 'wood'; n.cS.visible = n.carry > 0 && n.job === 'stone';
       if (n.mode !== 'work' || n.task !== 'chop') n.chopT = 0;
       const tv = new V3();
@@ -1178,7 +1282,7 @@ async function boot() {
     if (hitStop > 0) { hitStop -= rdt; dt = rdt * .03; }
     T += dt; windU.value = T; wind.set(Math.sin(T * .3) * 6 + 9, 0, Math.cos(T * .23) * 4 + 3);
     if (phase !== 'prologue') { updateHero(dt); updateEnemies(dt); }
-    updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate();
+    updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate(); physStep(dt); updateBooms(dt);
     actors.forEach(c => animate(c, dt));
     updateCape(dt); updateTrail(dt); updateFx(dt, dt);
     if (dlgT > 0) { dlgT -= rdt; if (dlgT <= 0) $('dlg').classList.remove('on'); }
@@ -1202,6 +1306,7 @@ async function boot() {
     comp.render(rdt);
   }
   window.__shile = { hero, npcs, enemies, nodes, res, build, cam: v => camDist = v, yaw: v => camYaw = v, pitch: v => camPitch = v, level: () => level, busy: () => !!rising };
+  prog(.95, 'WEAVING THE NAVMESH'); await yieldFrame(); buildNav();
   prog(1, 'READY'); await yieldFrame();
   $('gload').classList.add('hide'); setTimeout(() => $('gload').remove(), 900);
   setObj('OBJECTIVE', 'Build your castle', false);
