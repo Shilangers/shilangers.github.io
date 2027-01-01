@@ -747,7 +747,7 @@ async function boot() {
   function startWave() {
     if (wave >= WAVES.length) return;
     phase = 'wave'; const w = WAVES[wave]; waveQueue = []; for (let i = 0; i < w.n; i++) waveQueue.push('raider'); if (w.boss) waveQueue.push('boss');
-    spawnT = 1.2; banner(w.boss ? 'The Hollow King' : 'Wave ' + ['One', 'Two', 'Three'][wave], w.boss ? 'MALAKAR HAS COME FOR SHILE' : 'THE SHADOW LEGION ATTACKS');
+    spawnT = 1.2; sfx('horn'); banner(w.boss ? 'The Hollow King' : 'Wave ' + ['One', 'Two', 'Three'][wave], w.boss ? 'MALAKAR HAS COME FOR SHILE' : 'THE SHADOW LEGION ATTACKS');
     $('waveLbl').textContent = 'WAVE ' + (wave + 1) + ' OF ' + WAVES.length;
     npcs.forEach(n => n.mode = 'safe');
   }
@@ -765,7 +765,7 @@ async function boot() {
   function clash(kind) {
     try {
       AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
-      const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(kind === 'swing' ? .18 : .5, t); out.gain.exponentialRampToValueAtTime(.001, t + (kind === 'swing' ? .25 : kind === 'block' ? 1.1 : .5)); out.connect(AC.destination);
+      const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(kind === 'swing' ? .18 : .5, t); out.gain.exponentialRampToValueAtTime(.001, t + (kind === 'swing' ? .25 : kind === 'block' ? 1.1 : .5)); out.connect(dest());
       if (kind !== 'swing') [523, 1187, 1873, 2649, 3511].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = f * (kind === 'block' ? 1.25 : .8) * (0.97 + Math.random() * .06); g.gain.value = .5 / (i + 1); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.2); });
       const len = AC.sampleRate * .25, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, kind === 'swing' ? 1 : 4);
       const n = AC.createBufferSource(), bf = AC.createBiquadFilter(); n.buffer = buf; bf.type = kind === 'swing' ? 'bandpass' : 'highpass'; bf.frequency.value = kind === 'swing' ? 900 : 2500; n.connect(bf); bf.connect(out); n.start(t);
@@ -875,7 +875,7 @@ async function boot() {
     say(npcs[Math.floor(Math.random() * npcs.length)], c.line, 'MASTER BUILDER');
     assignJobs(); updateResHud();
   }
-  $('buildBtn').addEventListener('click', build);
+  $('buildBtn').addEventListener('click', build); $('game').appendChild($('buildBtn'));
   function assignJobs() {
     const nW = level === 0 ? 3 : Math.min(npcs.length, 3 + level * 3);
     npcs.forEach((n, i) => {
@@ -922,7 +922,7 @@ async function boot() {
         if (r.old) r.old.visible = false;
         r.ob.forEach(o => obstacles.push(o)); if (r.oldOb) r.oldOb.forEach(o => { const i = obstacles.indexOf(o); if (i >= 0) obstacles.splice(i, 1); });
         if (r.idx === 4) raiseBanners(); buildNav(); boom(tmpA.set(SITE.x, castle.position.y + 8, SITE.z), 2.5);
-        fireworks = 2.6; npcs.forEach(n => n.cheerT = 2 + Math.random()); sfx('fanfare'); rising = null;
+        fireworks = 2.6; npcs.forEach(n => n.cheerT = 2 + Math.random()); sfx('fanfare'); sfx('cheer', .8); rising = null;
         if (level >= CASTLE.length) banner('Citadel Complete', 'THE PHOENIX HAS A HOME');
       }
     }
@@ -940,7 +940,7 @@ async function boot() {
   $('roster').innerHTML = PEOPLE.map(p => `<img src="${p.src}" alt="${p.name}" title="${p.name}">`).join('');
   const rosterImgs = [...$('roster').children];
   function updateResHud(bump) {
-    $('rW').textContent = res.wood; $('rS').textContent = res.stone;
+    { const nx_ = CASTLE[level]; $('rW').textContent = nx_ ? res.wood + ' / ' + nx_.wood : res.wood; $('rS').textContent = nx_ && nx_.stone ? res.stone + ' / ' + nx_.stone : res.stone; $('rSbox').style.display = (nx_ && nx_.stone) || res.stone ? '' : 'none'; }
     $('cLvl').textContent = level ? CASTLE[level - 1].name : 'Empty Plot'; $('cNum').textContent = level + ' / ' + CASTLE.length;
     const nx = CASTLE[level], ok = canBuild() && !rising && phase !== 'wave' && phase !== 'end';
     if (nx) { $('bName').textContent = 'Build ' + nx.name; $('bW').textContent = nx.wood; $('bS').textContent = nx.stone; $('bS').parentElement.style.display = nx.stone ? '' : 'none'; $('bW').parentElement.classList.toggle('lack', res.wood < nx.wood); $('bS').parentElement.classList.toggle('lack', res.stone < nx.stone); $('buildBtn').querySelector('.cost').style.display = ''; }
@@ -951,10 +951,44 @@ async function boot() {
     if (bump) { const el = $(bump === 'wood' ? 'rWbox' : 'rSbox'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     villageObj();
   }
+  /* ---------- sound: ambient wind, birds, footsteps and a medieval score ---------- */
+  let sndOn = localStorage.getItem('shileSnd') !== 'off', amb = null, SFXG = null;
+  function dest() { if (!SFXG) { SFXG = AC.createGain(); SFXG.connect(AC.destination); } SFXG.gain.value = sndOn ? 1 : 0; return SFXG; }
+  function startAmb() {
+    if (amb || !running) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+      const ac = AC, master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); master.gain.linearRampToValueAtTime(sndOn ? 1 : 0, ac.currentTime + 2.5);
+      const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5 * Math.min(1, i / 4000, (len - i) / 4000); }
+      const wn = ac.createBufferSource(); wn.buffer = buf; wn.loop = true; const wf = ac.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 500; const wg = ac.createGain(); wg.gain.value = .2; wn.connect(wf); wf.connect(wg); wg.connect(master); wn.start();
+      const musG = ac.createGain(); musG.gain.value = .55; musG.connect(master);
+      amb = { ac, master, wg, wf, musG, next: ac.currentTime + .6, step: 0, birdT: 2, lastStep: 0 };
+    } catch (e) { }
+  }
+  addEventListener('pointerdown', () => { if ($('game').classList.contains('on')) startAmb(); }); addEventListener('keydown', () => { if ($('game').classList.contains('on')) startAmb(); });
+  function setSnd(on) { sndOn = on; localStorage.setItem('shileSnd', on ? 'on' : 'off'); $('sndU').setAttribute('href', on ? '#i-sound' : '#i-mute'); if (amb) amb.master.gain.setTargetAtTime(on ? 1 : 0, amb.ac.currentTime, .1); if (SFXG) SFXG.gain.value = on ? 1 : 0; }
+  $('sndBtn').addEventListener('click', e => { e.stopPropagation(); startAmb(); setSnd(!sndOn); }); setSnd(sndOn);
+  const SCALE = [146.8, 164.8, 174.6, 196, 220, 246.9, 261.6, 293.7], MEL = [0, 2, 4, 7, 4, 2, 3, 1, 0, 4, 5, 7, 6, 4, 2, 4];
+  function pluck(f, t, g, dur = 1.6, type = 'triangle') { const ac = amb.ac, o = ac.createOscillator(), o2 = ac.createOscillator(), gg = ac.createGain(), lp = ac.createBiquadFilter(); o.type = type; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2.005; lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(g, t + .012); gg.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(lp); o2.connect(lp); lp.connect(gg); gg.connect(amb.musG); o.start(t); o2.start(t); o.stop(t + dur + .1); o2.stop(t + dur + .1); }
+  function drum(t, f, g) { const ac = amb.ac, o = ac.createOscillator(), gg = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .4, t + .25); gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + .4); o.connect(gg); gg.connect(amb.musG); o.start(t); o.stop(t + .45); }
+  function chirp(t) { const ac = amb.ac, n = 2 + Math.floor(Math.random() * 3), f0 = 2200 + Math.random() * 1500; for (let i = 0; i < n; i++) { const o = ac.createOscillator(), gg = ac.createGain(), tt = t + i * (.09 + Math.random() * .05); o.frequency.setValueAtTime(f0, tt); o.frequency.exponentialRampToValueAtTime(f0 * 1.5, tt + .06); gg.gain.setValueAtTime(0, tt); gg.gain.linearRampToValueAtTime(.035, tt + .01); gg.gain.exponentialRampToValueAtTime(.001, tt + .08); o.connect(gg); gg.connect(amb.master); o.start(tt); o.stop(tt + .1); } }
+  function footstep(t) { const ac = amb.ac, len = Math.floor(ac.sampleRate * .07), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2); const s_ = ac.createBufferSource(), f = ac.createBiquadFilter(), gg = ac.createGain(); s_.buffer = b; f.type = 'lowpass'; f.frequency.value = 600 + Math.random() * 300; gg.gain.value = .22; s_.connect(f); f.connect(gg); gg.connect(amb.master); s_.start(t); }
+  function updateAmb(dt) {
+    if (!amb) return; const ac = amb.ac, now = ac.currentTime, battle = phase === 'wave';
+    amb.wg.gain.setTargetAtTime(.14 + .08 * Math.sin(T * .3), now, .6); amb.wf.frequency.setTargetAtTime(320 + 260 * (Math.sin(T * .23) * .5 + .5), now, .6);
+    if (amb.next < now - 1) amb.next = now + .1;
+    while (amb.next < now + .25) { const t = amb.next, s_ = amb.step++;
+      if (battle) { if (s_ % 4 === 0) drum(t, 95, .55); if (s_ % 4 === 2) drum(t, 130, .3); if (s_ % 8 === 7) drum(t, 170, .25); if (s_ % 2 === 0) pluck(SCALE[MEL[(s_ / 2 | 0) % 16]], t, .045, .45, 'sawtooth'); if (s_ % 16 === 0) pluck(SCALE[0] / 2, t, .1, 4.5, 'sawtooth'); }
+      else { if (s_ % 2 === 0) pluck(SCALE[MEL[(s_ / 2 | 0) % 16]] * (s_ % 64 < 32 ? 1 : 2), t, .07); if (s_ % 16 === 0) { pluck(SCALE[0] / 2, t, .08, 5); pluck(SCALE[4] / 2, t, .05, 5); } }
+      amb.next += battle ? .28 : .4; }
+    if (!battle) { amb.birdT -= dt; if (amb.birdT <= 0) { amb.birdT = 1.5 + Math.random() * 4.5; chirp(now + .05); } }
+    const ph = Math.floor(hero.walkPh / PI); if (ph !== amb.lastStep) { amb.lastStep = ph; if (hero.speed > 1.2 && hero.deadT < 0) footstep(now + .02); }
+  }
   function sfx(kind, vol = 1) {
     try {
       AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
-      const t = AC.currentTime, out = AC.createGain(); out.gain.value = vol; out.connect(AC.destination);
+      const t = AC.currentTime, out = AC.createGain(); out.gain.value = vol; out.connect(dest());
       const tone = (f, type, dur, g, t0 = 0, f2) => { const o = AC.createOscillator(), gg = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t + t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + t0 + dur); gg.gain.setValueAtTime(g, t + t0); gg.gain.exponentialRampToValueAtTime(.001, t + t0 + dur); o.connect(gg); gg.connect(out); o.start(t + t0); o.stop(t + t0 + dur + .05); };
       const noise = (dur, type, f, g, t0 = 0) => { const len = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); const s = AC.createBufferSource(), bf = AC.createBiquadFilter(), gg = AC.createGain(); s.buffer = b; bf.type = type; bf.frequency.value = f; gg.gain.value = g; s.connect(bf); bf.connect(gg); gg.connect(out); s.start(t + t0); };
       if (kind === 'wood') { tone(150, 'sine', .25, .7, 0, 80); noise(.18, 'lowpass', 1200, .6); }
@@ -962,6 +996,8 @@ async function boot() {
       else if (kind === 'fell') { tone(90, 'sine', .7, .9, 0, 40); noise(.8, 'lowpass', 500, .9); }
       else if (kind === 'build') { tone(700 + Math.random() * 200, 'square', .06, .06); noise(.08, 'bandpass', 2400, .5); tone(180, 'sine', .15, .4, 0, 90); }
       else if (kind === 'fanfare') [392, 523, 659, 784].forEach((f, i) => { tone(f, 'triangle', .5, .22, i * .13); tone(f * 2, 'sine', .4, .05, i * .13); });
+      else if (kind === 'horn') { tone(110, 'sawtooth', 1.8, .18); tone(165, 'sawtooth', 1.8, .12, .05); tone(220, 'triangle', 1.6, .1, .1); }
+      else if (kind === 'cheer') { for (let i = 0; i < 7; i++) noise(.7 + Math.random() * .5, 'bandpass', 700 + Math.random() * 900, .35, i * .07); tone(880, 'triangle', .5, .05, .1); }
       else if (kind === 'coin') { tone(1320, 'sine', .12, .1); tone(1760, 'sine', .18, .08, .06); }
       else if (kind === 'swing') clash('swing');
     } catch (e) { }
@@ -1171,7 +1207,7 @@ async function boot() {
       if (!waveQueue.length && alive === 0) {
         wave++;
         if (wave >= WAVES.length) finish(true);
-        else { phase = 'village'; const n = npcs[Math.floor(Math.random() * npcs.length)]; hero.hp = Math.min(100, hero.hp + 45); say(n, 'Hold still, knight. Let me tend your wounds. Then back to building.', 'HEALER'); n.cheerT = 2; $('waveLbl').textContent = 'THE VILLAGE'; banner('Wave Cleared', 'BUILD, THEN SOUND THE HORN'); npcs.forEach(m => m.cheerT = 2 + Math.random()); updateResHud(); }
+        else { phase = 'village'; const n = npcs[Math.floor(Math.random() * npcs.length)]; hero.hp = Math.min(100, hero.hp + 45); say(n, 'Hold still, knight. Let me tend your wounds. Then back to building.', 'HEALER'); n.cheerT = 2; $('waveLbl').textContent = 'THE VILLAGE'; banner('Wave Cleared', 'BUILD, THEN SOUND THE HORN'); sfx('cheer', .9); npcs.forEach(m => m.cheerT = 2 + Math.random()); updateResHud(); }
       }
     }
     if (phase === 'rest') { restT -= dt; if (restT <= 0) startWave(); }
@@ -1271,8 +1307,8 @@ async function boot() {
       const isNpc = c.type === 'npc'; if (!isNpc && c.kind === 'boss') continue;
       const el = tagFor(c), d = c.pos.distanceTo(hero.pos);
       projV.set(c.pos.x, c.root.position.y + 2.15 * c.sc, c.pos.z).project(cam);
-      const show = projV.z < 1 && c.deadT < 0 && (isNpc ? d < 45 && phase !== 'prologue' : phase !== 'prologue');
-      el.style.opacity = show ? (isNpc ? clamp(1.6 - d / 45, .35, 1) : 1) : 0; if (isNpc) el.style.scale = clamp(1.3 - d / 40, .55, 1.2);
+      const show = projV.z < 1 && c.deadT < 0 && (isNpc ? d < 18 && phase !== 'prologue' : phase !== 'prologue');
+      el.style.opacity = show ? (isNpc ? clamp(1.5 - d / 18, 0, 1) : 1) : 0; if (isNpc) el.style.scale = clamp(1.2 - d / 30, .6, 1.1);
       if (show) { el.style.transform = `translate(${(projV.x * .5 + .5) * W}px,${(-projV.y * .5 + .5) * H}px) translate(-50%,-100%)`; if (!isNpc) setBar(el, c.hp / c.maxHp); }
     }
   }
@@ -1282,7 +1318,7 @@ async function boot() {
     if (hitStop > 0) { hitStop -= rdt; dt = rdt * .03; }
     T += dt; windU.value = T; wind.set(Math.sin(T * .3) * 6 + 9, 0, Math.cos(T * .23) * 4 + 3);
     if (phase !== 'prologue') { updateHero(dt); updateEnemies(dt); }
-    updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate(); physStep(dt); updateBooms(dt);
+    updateAmb(rdt); updateNpcs(dt); updateNodes(dt); updateBuild(dt); separate(); physStep(dt); updateBooms(dt);
     actors.forEach(c => animate(c, dt));
     updateCape(dt); updateTrail(dt); updateFx(dt, dt);
     if (dlgT > 0) { dlgT -= rdt; if (dlgT <= 0) $('dlg').classList.remove('on'); }
@@ -1313,8 +1349,8 @@ async function boot() {
   nextStory();
   frame();
   api = {
-    pause() { running = false; for (const k in key) key[k] = false; blockHeld = false; },
-    resume() { if (!running) { running = true; clock.getDelta(); resize(); frame(); } }
+    pause() { running = false; if (AC) AC.suspend(); for (const k in key) key[k] = false; blockHeld = false; },
+    resume() { if (!running) { running = true; if (AC && amb) AC.resume(); clock.getDelta(); resize(); frame(); } }
   };
 }
 
