@@ -45,6 +45,14 @@ border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,242,205,.35),inse
 .flap .wingL{animation:flapL .9s ease-in-out infinite}
 @keyframes flapR{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(14deg) scaleY(.82)}}
 @keyframes flapL{0%,100%{transform:scaleX(-1) rotate(-8deg)}50%{transform:scaleX(-1) rotate(14deg) scaleY(.82)}}
+.pw1,.pw2,.ptail{transform-origin:0 0}
+.flap .pw1{animation:pf1 .9s ease-in-out infinite}
+.flap .pw2{animation:pf2 .9s ease-in-out infinite}
+.flap .ptail{animation:pft 1.8s ease-in-out infinite}
+.emblem.flap .pw1,.emblem.flap .pw2{animation-duration:2.2s}
+@keyframes pf1{0%,100%{transform:rotate(0)}50%{transform:rotate(-26deg) scale(1,.9)}}
+@keyframes pf2{0%,100%{transform:rotate(0)}50%{transform:rotate(24deg) scale(1,.86)}}
+@keyframes pft{0%,100%{transform:rotate(0)}50%{transform:rotate(5deg) skewX(-4deg)}}
 .flicker{animation:flick .25s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
 @keyframes flick{from{transform:scaleY(1) skewX(-3deg)}to{transform:scaleY(1.08) skewX(3deg)}}
 
@@ -128,6 +136,10 @@ header.top svg.phoenix{width:46px;height:42px;filter:drop-shadow(0 0 8px rgba(25
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-wood" viewBox="0 0 24 24"><ellipse cx="6" cy="12" rx="3" ry="5"/><path d="M6 7h12a3 5 0 0 1 0 10H6"/><circle cx="6" cy="12" r="1"/></symbol>
+<symbol id="i-stone" viewBox="0 0 24 24"><path d="M4 17 7 8l6-3 6 5 1 7-7 3z"/><path d="m7 8 5 5 7-3M12 13l1 7"/></symbol>
+<symbol id="i-pick" viewBox="0 0 24 24"><path d="m14 10-9.5 9.5a1.8 1.8 0 0 0 2.5 2.5L16.5 12.5"/><path d="M4.5 8C8 4.5 13.5 3 19 4.5c1.5 5.5 0 11-3.5 14.5 1-4.5 0-9-3-12S9 4.5 4.5 8z"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15 22 10.6M20.9 11.6 12.4 3.1 9 5l7 7z"/></symbol>
 </defs></svg>
 
 <div id="intro"><canvas id="introFx"></canvas><div id="flash"></div>
@@ -140,7 +152,7 @@ header.top svg.phoenix{width:46px;height:42px;filter:drop-shadow(0 0 8px rgba(25
 <div class="ornament"><i></i></div>
 <div class="sub">RISEN FROM THE ASHES</div>
 <nav class="menu">
-<button class="tile glass hero" style="--n:0" onclick="go('game')"><span class="ic"><svg class="i"><use href="#i-sword"/></svg></span><span><b>Enter the Battle</b><span>Defend Shile beside the Shilangers</span></span><svg class="i go"><use href="#i-next"/></svg></button>
+<button class="tile glass hero" style="--n:0" onclick="go('game')"><span class="ic"><svg class="i"><use href="#i-sword"/></svg></span><span><b>Build and Battle</b><span>Raise your castle, defend Shile</span></span><svg class="i go"><use href="#i-next"/></svg></button>
 <button class="tile glass" style="--n:1" onclick="go('shilangers')"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><span><b>The Shilangers</b><span>Seventeen crowned legends</span></span><svg class="i go"><use href="#i-next"/></svg></button>
 <button class="tile glass" style="--n:2" onclick="go('movie')"><span class="ic"><svg class="i"><use href="#i-play"/></svg></span><span><b>The Movie</b><span>The rise of the Shilangers</span></span><svg class="i go"><use href="#i-next"/></svg></button>
 </nav>
@@ -163,16 +175,59 @@ header.top svg.phoenix{width:46px;height:42px;filter:drop-shadow(0 0 8px rgba(25
 
 <script type="text/plain" id="vidData">%%VIDEO%%</script>
 <script>
-/* phoenix drawing */
+/* phoenix drawing: original flame-feathered phoenix, wings swept up, tail of fire */
 (function(){
-  function feather(len,w){return `M0,0 C${len*.3},${-w} ${len*.75},${-w*.8} ${len},0 C${len*.75},${w*.5} ${len*.3},${w*.6} 0,0Z`}
-  let W='';
-  for(let i=0;i<11;i++){const a=-62+i*8.5,L=150+Math.sin(i/10*Math.PI)*40-(i>7?(i-7)*18:0);W+=`<path d="${feather(L,13)}" fill="url(#gFeather)" transform="translate(8,-10) rotate(${a})"/>`}
-  for(let i=0;i<7;i++)W+=`<path d="${feather(80,12)}" fill="#ffd36b" opacity=".9" transform="translate(6,-8) rotate(${-50+i*11})"/>`;
-  W+=`<path d="M4,-14 C40,-40 80,-30 96,-4 C70,4 30,8 4,2Z" fill="#fff0b8" opacity=".85"/>`;
-  let tail='';[[-48,170],[-24,205],[0,230],[24,205],[48,170]].forEach(([a,L],i)=>{tail+=`<path class="flicker" style="animation-delay:${i*.07}s" d="M0,0 C-14,${L*.35} 14,${L*.6} 0,${L} C22,${L*.62} 18,${L*.3} 0,0Z" fill="url(#gTail)" transform="translate(0,34) rotate(${a})"/>`});
-  const crest=[-22,-8,8,22].map((a,i)=>`<path class="flicker" style="animation-delay:${i*.06}s" d="M0,0 C-6,-18 -2,-34 0,-46 C4,-32 8,-16 0,0Z" fill="#ffcc55" transform="translate(0,-86) rotate(${a})"/>`).join('');
-  const svg=`<g>${tail}</g><g class="wingL">${W}</g><g class="wingR">${W}</g><path d="M0,-74 C20,-60 22,-10 14,30 C8,52 -8,52 -14,30 C-22,-10 -20,-60 0,-74Z" fill="url(#gBody)"/>${crest}<path d="M0,-98 C14,-98 20,-86 18,-76 L30,-70 L16,-66 C10,-58 -10,-58 -14,-68 C-18,-82 -12,-98 0,-98Z" fill="#fff3c0"/><circle cx="6" cy="-82" r="3.2" fill="#7a1a04"/>`;
+  let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const D=Math.PI/180;
+  function tongue(bx,by,ang,L,w,amp,ph,curl){
+    const dx=Math.cos(ang*D),dy=Math.sin(ang*D),px=-dy,py=dx,l=[],r=[];
+    for(let i=0;i<=16;i++){const t=i/16,off=L*amp*Math.sin(t*Math.PI*1.5+ph)*t+curl*L*t*t,cx=bx+dx*L*t+px*off,cy=by+dy*L*t+py*off,h=w/2*Math.pow(1-t,.8)*(1+.22*Math.sin(t*10+ph));l.push([cx+px*h,cy+py*h]);r.push([cx-px*h,cy-py*h]);}
+    const pts=l.concat(r.reverse());return 'M'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')+'Z';
+  }
+  // a fan of flame tongues growing from a spine curve
+  function fan(spine,a0,a1,L0,L1,n,w,curl){
+    let d='';
+    for(let i=0;i<n;i++){const t=i/(n-1),k=t*(spine.length-1),j=Math.min(spine.length-2,Math.floor(k)),f=k-j,x=spine[j][0]+(spine[j+1][0]-spine[j][0])*f,y=spine[j][1]+(spine[j+1][1]-spine[j][1])*f;
+      const L=(L0+(L1-L0)*Math.sin(t*Math.PI*.5+.2))*(.75+R()*.5);d+=tongue(x,y,a0+(a1-a0)*t+(R()-.5)*10,L,w*(.8+R()*.5),.12+R()*.12,R()*6,curl*(R()-.3));}
+    return d;
+  }
+  const poly=pts=>'M'+pts.map(p=>p.join(',')).join('L')+'Z';
+  const C1='url(#phA)',C2='#8f2f0f',C3='#f4a04a';
+  // left wing (raised up and back)
+  const lwSp=[[470,440],[410,360],[330,250],[250,140]];
+  const lw=poly([[500,470],[460,380],[380,270],[300,170],[230,110],[280,130],[380,220],[470,320],[540,420]])
+    +fan(lwSp,-165,-118,90,150,11,34,.2)+fan([[300,170],[380,220],[470,310],[530,400]],-112,-70,110,70,8,30,.2);
+  const lwIn=fan([[470,420],[420,340],[350,250]],-150,-115,60,90,6,14,.1)+fan([[380,300],[450,360]],-100,-80,60,50,3,10,0);
+  // right wing (big, reaching up and right)
+  const rwTop=[[520,430],[600,330],[700,240],[820,160],[940,110]];
+  const rw=poly([[480,480],[560,380],[680,270],[820,170],[960,120],[1000,150],[930,260],[820,360],[690,450],[580,520],[500,540]])
+    +fan(rwTop,-95,-40,120,160,13,36,.25)+fan([[960,130],[990,170],[950,240]],-30,5,110,90,4,32,.2)
+    +fan([[930,260],[820,360],[700,440],[590,510]],5,25,150,110,9,34,-.2);
+  const rwIn=fan([[560,440],[660,340],[780,250],[880,190]],-70,-35,70,100,8,14,.1)+fan([[640,470],[760,390],[880,300]],-5,15,70,80,6,12,0);
+  // tail of fire sweeping right and down
+  const tl=poly([[480,560],[560,620],[700,680],[860,690],[1000,650],[940,740],[800,800],[660,830],[560,820],[500,720]])
+    +fan([[600,650],[760,690],[900,680],[1010,650]],-5,-20,120,150,9,34,.2)
+    +fan([[980,680],[880,750],[760,810],[640,840],[560,830]],20,85,130,100,10,34,.25)
+    +fan([[520,760],[540,840]],95,110,90,70,3,26,.1);
+  const tlIn=fan([[580,700],[720,740],[860,730]],0,25,90,110,6,13,.1)+fan([[620,790],[740,800]],40,70,70,60,4,11,0);
+  // body, head, legs
+  const body=`<path d="M405,470 C450,440 520,450 545,500 C570,560 560,640 520,690 C490,720 460,700 450,660 C440,610 410,560 395,520 Z" fill="${C1}"/>`
+    +`<path d="M430,500 C470,490 510,520 515,570 C518,620 500,660 480,670 C470,630 450,580 430,540 Z" fill="${C3}" opacity=".55"/>`
+    +`<path d="${fan([[440,520],[470,600],[490,660]],100,70,40,60,5,10,0)}" fill="${C2}" opacity=".55"/>`;
+  const head=`<path d="M420,480 C400,460 370,455 350,470 C335,482 330,500 332,520 C333,545 330,575 322,606 C340,585 352,560 356,540 C362,530 372,528 382,532 C400,538 412,520 420,505 Z" fill="${C1}"/>`
+    +`<path d="${tongue(350,476,-115,52,14,.15,1,.2)+tongue(358,474,-95,44,12,.15,2,.1)+tongue(366,472,-75,36,10,.1,3,0)}" fill="${C1}"/>`
+    +`<path d="M332,520 C328,550 326,580 322,606 C316,582 316,548 324,522 Z" fill="${C2}"/>`
+    +`<path d="M346,500 q8,-7 17,-1 q-8,6 -17,1z" fill="#2a0a02"/>`;
+  const legs=`<g fill="none" stroke="${C2}" stroke-linecap="round"><path d="M470,660 C455,690 430,710 405,735" stroke-width="12"/><path d="M500,670 C500,690 490,700 470,712" stroke-width="10"/><path d="M405,735 l-18,6 M405,735 l-12,16 M405,735 l2,18 M470,712 l-18,2 M470,712 l-10,14 M470,712 l4,15" stroke-width="6"/></g>`;
+  const P=(d,f,o='')=>d.split('Z').filter(x=>x.trim()).map(x=>`<path d="${x}Z" fill="${f}"${o}/>`).join('');
+  const svg=`<defs><linearGradient id="phA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f07a32"/><stop offset=".55" stop-color="#d4561f"/><stop offset="1" stop-color="#b43d14"/></linearGradient></defs>`
+   +`<g transform="scale(.37) translate(-640,-455)">`
+   +`<g transform="translate(520,660)"><g class="ptail"><g transform="translate(-520,-660)">${P(tl,C1)}${P(tlIn,C2,' opacity=".6"')}</g></g></g>`
+   +`<g transform="translate(500,470)"><g class="pw1"><g transform="translate(-500,-470)">${P(lw,C1)}${P(lwIn,C2,' opacity=".6"')}</g></g></g>`
+   +legs+body
+   +`<g transform="translate(510,470)"><g class="pw2"><g transform="translate(-510,-470)">${P(rw,C1)}${P(rwIn,C2,' opacity=".6"')}</g></g></g>`
+   +head+`</g>`;
+  window.PHOENIX_SVG=svg;
   document.querySelectorAll('svg.phoenix').forEach(s=>s.innerHTML=svg);
 })();
 

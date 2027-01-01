@@ -31,7 +31,8 @@
 .touch #bossBar{bottom:auto;top:calc(150px + env(safe-area-inset-top));width:min(420px,80vw)}
 #bossBar span{display:block;font:700 14px Cinzel,serif;letter-spacing:3px;color:#ffd9a0;margin-bottom:8px}
 #bossBar .bar{height:12px}
-#tags{inset:0}
+#tags{inset:0;z-index:3}
+#plate,#obj,#res{z-index:6}
 .tag{position:absolute;left:0;top:0;text-align:center;white-space:nowrap;transition:opacity .25s;will-change:transform}
 .tag b{display:block;font:600 12px Cinzel,serif;letter-spacing:1px;color:var(--cream);text-shadow:0 1px 6px #000}
 .tag .bar{width:74px;height:7px;margin:3px auto 0}
@@ -89,6 +90,38 @@
 .dots i.on{background:var(--gold);transform:scale(1.3)}
 .shake{animation:shake .35s}
 @keyframes shake{20%{transform:translate(7px,-4px)}40%{transform:translate(-6px,4px)}60%{transform:translate(4px,3px)}80%{transform:translate(-3px,-2px)}}
+#res{top:calc(160px + env(safe-area-inset-top));left:14px;width:min(290px,58vw);padding:10px 12px;border-radius:18px}
+#res #buildBtn{pointer-events:auto}
+.rrow{display:flex;gap:8px}
+.rb{flex:1;display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:12px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(255,214,140,.25)}
+.rb svg{color:var(--gold);width:18px;height:18px}
+.rb b{font:700 17px Cinzel,serif;color:var(--cream)}
+.rb small{font:600 9px Cinzel,serif;letter-spacing:1.5px;color:var(--muted);margin-left:auto}
+.rb.bump{animation:bump .45s}
+@keyframes bump{40%{transform:scale(1.08);box-shadow:inset 0 0 0 1px #ffd68c,0 0 18px rgba(255,180,60,.55)}}
+.clv{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:9px 2px 7px}
+.clv small{font:600 10px Cinzel,serif;letter-spacing:2.5px;color:var(--gold2)}
+.clv b{font:700 13px Cinzel,serif;color:var(--gold)}
+.clv.vl{margin:10px 2px 6px}
+#buildBtn{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;cursor:pointer;color:var(--muted);text-align:left;opacity:.8;font-family:Cinzel,serif;transition:transform .15s,opacity .2s}
+#buildBtn:active{transform:scale(.97)}
+#buildBtn>svg{width:22px;height:22px}
+#buildBtn b{display:block;font:700 12.5px Cinzel,serif;letter-spacing:1px;color:inherit}
+#buildBtn .cost{display:flex;gap:12px;margin-top:3px}
+#buildBtn .cost i{display:flex;align-items:center;gap:4px;font:600 12px Cinzel,serif;font-style:normal}
+#buildBtn .cost em{font-style:normal}
+#buildBtn .cost svg{width:13px;height:13px}
+#buildBtn .cost i.lack{color:#ff8a6a}
+#buildBtn.ready{opacity:1;color:#2a1804;background:linear-gradient(180deg,#ffe8a8,#e5a23a 55%,#b56a12);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 22px rgba(255,170,50,.45);animation:readyP 1.4s ease-in-out infinite}
+@keyframes readyP{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 36px rgba(255,190,70,.8)}}
+.roster{display:flex;flex-wrap:wrap;gap:4px}
+.roster img{width:24px;height:30px;object-fit:cover;object-position:center 30%;border-radius:6px;opacity:.45;filter:grayscale(.7);box-shadow:0 0 0 1px rgba(255,214,140,.3);transition:.5s}
+.roster img.w{opacity:1;filter:none;box-shadow:0 0 0 1.5px #f0c35a,0 0 10px rgba(255,160,40,.45)}
+.pop{position:absolute;left:0;top:0;font:700 16px Cinzel,serif;letter-spacing:1px;white-space:nowrap;color:#ffe2a6;text-shadow:0 2px 8px #000,0 0 14px rgba(255,160,40,.7);will-change:transform}
+.pop.stone{color:#eee8dc}
+.tag.site svg{width:22px;height:22px;color:var(--gold);filter:drop-shadow(0 0 8px rgba(255,160,40,.8))}
+.tag.site b{font-size:13px;color:var(--gold)}
+@media (max-height:620px){.roster,.clv.vl{display:none}}
 @media (max-width:600px){#obj b{font-size:13px}#plate{padding:10px 12px}header.top h2 span{font-size:22px}}
 </style>
 <section id="game" class="page">
@@ -97,16 +130,17 @@
 <div id="flashD"></div>
 <div id="gload"><span id="gloadT">FORGING THE REALM</span><div class="bar"><i class="fill" id="gloadF" style="transform:scaleX(.05)"></i></div></div>
 <div class="gui glass" id="plate"><div class="nm">PHOENIX KNIGHT<span id="waveLbl">THE VILLAGE</span></div><div class="bar" id="hpBar"><i class="ghost"></i><i class="fill"></i></div><div class="bar st" id="stBar"><i class="fill"></i></div></div>
-<div class="gui glass" id="obj"><small id="objK">OBJECTIVE</small><b id="objT">Speak with the Shilangers</b><span class="glass" id="skipBtn">Sound the horn</span></div>
+<div class="gui glass" id="obj"><small id="objK">OBJECTIVE</small><b id="objT">Build your castle</b><span class="glass" id="skipBtn">Sound the horn</span></div>
+<div class="gui glass" id="res"><div class="rrow"><span class="rb" id="rWbox"><svg class="i"><use href="#i-wood"/></svg><b id="rW">0</b><small>WOOD</small></span><span class="rb" id="rSbox"><svg class="i"><use href="#i-stone"/></svg><b id="rS">0</b><small>STONE</small></span></div><div class="clv"><small>CASTLE <span id="cNum">0 / 5</span></small><b id="cLvl">Empty Plot</b></div><button class="glass" id="buildBtn"><svg class="i"><use href="#i-hammer"/></svg><span><b id="bName">Build Timber Camp</b><span class="cost"><i><svg class="i"><use href="#i-wood"/></svg><em id="bW">10</em></i><i><svg class="i"><use href="#i-stone"/></svg><em id="bS">0</em></i></span></span></button><div class="clv vl"><small>VILLAGERS AT WORK</small><b id="rJ">0</b></div><div class="roster" id="roster"></div></div>
 <div class="gui" id="tags"></div>
 <div class="gui" id="banner"><div id="banT"></div><small id="banS"></small></div>
 <div class="gui glass" id="bossBar"><span id="bossName">MALAKAR, THE HOLLOW KING</span><div class="bar"><i class="ghost"></i><i class="fill"></i></div></div>
 <div class="gui glass" id="dlg"><img id="dlgImg" alt=""><div><small id="dlgK">SHILANGER</small><b id="dlgN"></b><p id="dlgP"></p></div></div>
 <div class="gui glass" id="talkKey">Press E to talk</div>
-<div class="gui glass" id="keys">WASD move &nbsp; Click attack &nbsp; Right-click block &nbsp; Space roll &nbsp; E talk &nbsp; Drag to look</div>
+<div class="gui glass" id="keys">WASD move &nbsp; Click attack or chop &nbsp; B build &nbsp; Right-click block &nbsp; Space roll &nbsp; E talk &nbsp; Drag to look</div>
 <div class="ctl" id="joy"><div class="ring glass"><div class="knob"></div></div></div>
 <div class="ctl" id="pads">
-<div class="pad" id="pAtk"><svg class="i"><use href="#i-sword"/></svg></div>
+<div class="pad" id="pAtk"><svg class="i"><use id="pAtkU" href="#i-sword"/></svg></div>
 <div class="pad glass" id="pBlk"><svg class="i"><use href="#i-shield"/></svg></div>
 <div class="pad glass" id="pRol"><svg class="i"><use href="#i-roll"/></svg></div>
 <div class="pad glass" id="pTalk"><svg class="i"><use href="#i-talk"/></svg></div>
